@@ -20,6 +20,6 @@
   },
   "dependencies": {
     "@slack/bolt": "^5.1.0",
-    "@slack/web-api": "^8.2.0"
+    "@slack/web-api": "^8.5.0"
   }
 }
