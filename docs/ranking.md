@@ -47,6 +47,10 @@ Every term keeps its weight and its own sentence on the item. The row shows
 the top one ("why it is here"); the hover shows the rank and the whole
 match set.
 
+The time term only reorders. What takes an item *out* of the list — a
+merge, your own reply, news that has faded to nothing — is
+[grooming](grooming.md).
+
 `items.score` is separate from `items.rank`: tier first, recency second,
 Later divided by ten thousand. The interrupt path reads it.
 

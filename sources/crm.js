@@ -177,6 +177,10 @@ export default {
    *  undated task is a fact about the engagement and does not sharpen by
    *  sitting. A note is news. The read failing is somebody — you — not
    *  knowing, which only gets worse. */
+  /** It raises its own alarm when it goes unread (`crm_unread`, below), so
+   *  the health source leaves it alone rather than say the same thing twice. */
+  selfAlarm: true,
+
   time: (item) => {
     if (item.kind === 'health') return 'waiting';
     if (item.kind === 'note') return 'fading';

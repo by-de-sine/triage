@@ -48,6 +48,18 @@ An issue is one item however it arrives: both halves key it `owner/repo#n`
 and write the same fields, and the inbox keeps the thread id only it knows,
 so Done still marks the thread read.
 
+## Recheck
+
+The inbox only mentions a thread when something on it notifies you, and
+your own merge or reply never does. So every `TRIAGE_RECHECK_EVERY_MIN`
+the open pull requests and issues at the top of the list, and the ones
+longest unchecked, are read from GitHub directly: one call for the thread,
+and its comments and reviews only when it has moved. A thread that was
+merged or closed, or that you answered, then leaves the list; one that
+returns 404 or 410 is taken as gone and leaves too. The pass stops early
+when the token has fewer than 500 requests left in the hour.
+See [grooming](../grooming.md).
+
 ## Rules
 
 `rules/thread.js`, shared with [GitLab](gitlab.md). Ordered, strongest

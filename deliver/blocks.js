@@ -49,6 +49,7 @@ export function actedLine({ action, until, marked, reason, choice, at }) {
     case 'done': return `✓ done${marked === 'marked read' ? ' · thread marked read on GitHub' : marked ? ' · ' + esc(marked) : ''}${t}`;
     case 'answer': return `✓ answered${choice ? ' ' + esc(choice) : ''}${t}`;
     case 'resolved': return `✓ resolved at its source${reason ? ' — ' + esc(reason) : ''}${t}`;
+    case 'expired': return `✓ faded out${reason ? ' — ' + esc(reason) : ''}${t}`;
     case 'snooze': return `⏰ snoozed until ${when(until)}${t}`;
     case 'later': return `↓ later — sinks without a date${t}`;
     case 'mute': return `🔇 muted — tiered and logged, never sent${t}`;

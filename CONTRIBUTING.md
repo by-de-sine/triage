@@ -24,7 +24,7 @@ npm run demo      # every source on its fake at http://127.0.0.1:3300
 
 ```text
 server.js        boot: config, store, the sources that resolve, delivery, the runner, the API
-sources/         one file per source — github, gitlab, calendar, ledger, ha, crm
+sources/         one file per source — github, gitlab, calendar, ledger, ha, crm, questions — and health, which watches the others
 rules/           thread.js (both forges), calendar, ledger, ha, crm — ordered, named, each with a claim
 deliver/         slack.js (the guards and the answer on every decision), notify.js (the webhook client),
                  messages.js (the slack / discord / generic shapes), blocks.js (the app's messages and views),
@@ -59,7 +59,7 @@ When a source needs something the seam does not offer, **widen the seam
 for every source** rather than naming one. That is how every optional
 member of the source contract arrived — `due` and `describeCursor` for the
 calendar, `time` for ranking, `reconcile` and `governs` for state-shaped
-sources, `project` for interrupt preferences, `whoami` and `mark` for a
+sources, `settled` and `recheck` for grooming, `project` for interrupt preferences, `whoami` and `mark` for a
 second forge — each a map built at boot from the registered sources. The
 test a change has to pass: nothing in `lib/` outside an API client says the
 new thing's name.
@@ -216,6 +216,7 @@ forge and writing nothing. For the calendar, the equivalent is
 | the CRM | `crm.test.js` |
 | what the demo boots | `demo.test.js` |
 | the runner — ingest, the clock, reconcile, snooze wakes | `pipeline.test.js` |
+| grooming — settled, expire, recheck, the boot retry, the health source | `groom.test.js` |
 | the store | `store.test.js` |
 | the Slack SDKs themselves — a Dependabot bump | `slack-sdk.test.js`: the real packages over a fake Slack, skipped without `node_modules`, required in CI's `install` job |
 

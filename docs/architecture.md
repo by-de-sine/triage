@@ -11,6 +11,7 @@ sources/            rules/              deliver/                    act
   ha        ┤        ▲   ▲                       └─ the list: the page · /api/lists · /triage · Home tab (everything else)
   crm      ─┘        │   └─ the clock (a snooze ending, a meeting 15 min out, a CRM unread too long)
                      │      and reconcile (a ledger row, chore, task or open issue that is gone)
+                     │      and grooming (a thread merged or answered, news faded out — see grooming.md)
                      └── decisions (every verdict, delivered or not)
                      └── actions ◀── done · snooze · later · mute · open · answer ◀── buttons, page, POST /act
 ```
@@ -45,10 +46,12 @@ fact about what you did, not a judgement about what you should do.
 | `poll(ctx)` | yes | gets the cursor it returned last time; returns `{ batches: [{ item, events }], cursor, every?, status? }`. It owns its cursor and never writes — the runner stores what it returns |
 | `due(ctx)` | | the clock's half: what became true because time passed, not because the far end changed (a meeting fifteen minutes out). Called **before** every poll in its own `try`, so an outage at the far end does not stop an alarm for something already in the store. Events are keyed by the moment they are about, so they fire once |
 | `reconcile(ctx)` | | the state half, for items that are *true and unfinished* rather than *happened*: returns the current set of keys and whether the read was `complete`. The runner resolves what has left the set and reopens what the source resolved that has come back. May also return `governs(item)` — which items the set speaks for — or `null` for "nothing to say" |
+| `settled(item, { me, history })` | | a reason or null: this item has stopped needing you — merged, or answered. Pure, like a rule; applied on every batch ([grooming](grooming.md#settled)) |
+| `recheck(ctx)` | | the far end's present word on `ctx.items`, the open items the runner picked, as batches like a poll's ([grooming](grooming.md#recheck)) |
 | `describeCursor(state)` | | how the cursor is shown in `/api/sources` (never a secret) |
 | `time(item, { rules })` | | which time curve ranks this item (`waiting`, `fading`, `spike`, `flat`) — decided from the rules that fired |
 | `project(item)` | | which project the item belongs to, for [interrupt preferences](interrupts.md#making-it-yours) |
-| `whoami(ctx)` | | who you are on this source, resolved once at boot, so `me` in a rule is right per source |
+| `whoami(ctx)` | | who you are on this source, resolved at boot — or, when the far end was down then, before the first poll that gets an answer — so `me` in a rule is right per source |
 | `mark(item, ctx)` | | what Done does at the far end. A source without one is read-only there |
 
 Every optional member is a map built at boot from the registered sources;
@@ -140,7 +143,7 @@ SQLite in WAL mode, at `TRIAGE_DB` (default
 | `items` | one per thing, with `rank`, `rank_base`, `rank_at`, `features` |
 | `events` | append-only, unique by key |
 | `decisions` | every verdict: rule, tier, reason, the whole `matches` set, `event_ids`, what delivery did, and `by` (`rule`, or `wake`) |
-| `actions` | everything done to an item, by whom |
+| `actions` | everything done to an item, by whom — you, `system` (a wake, an expiry) or `source:<name>` (resolved there) |
 | `deliveries` | which message carries which item: `sent`, `held`, `dropped`; `message_ts` is Slack's id (null from a webhook, which returns none); `thread_ts` marks a follow-up replied into the item's DM |
 | `cursors`, `source_runs` | per-source cursor and read health |
 
