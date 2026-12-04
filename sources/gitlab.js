@@ -20,7 +20,7 @@
 // Cursor: { since, todos: { [id]: seen }, threads: { [key]: { updated_at, seen, todo } },
 //           issues: { read_at, repos, open, complete, error } }.
 import { isBot, sameLogin } from '../lib/util.js';
-import { threadTime, sameRepos } from '../lib/forge.js';
+import { threadTime, threadSettled, sameRepos } from '../lib/forge.js';
 
 const REASON = { mentioned: 'mention', directly_addressed: 'mention', assigned: 'assign', review_requested: 'review_requested', approval_required: 'review_requested', build_failed: 'ci_activity', unmergeable: 'ci_activity', marked: 'manual', merge_train_removed: 'ci_activity', review_submitted: 'review', member_access_requested: 'manual' };
 const ROLE_BY_REASON = { mention: 'mentioned', assign: 'assigned', review_requested: 'review_requested', review: 'authored' };
@@ -38,6 +38,10 @@ export default {
   every: 60_000,
   describe: 'GET /todos, plus the merge requests and issues that are yours updated since the last poll; per moved thread the discussions since then; open issues of the listed projects as state',
   time: threadTime,
+  /** Plan §17: the same reading of a thread as GitHub's. No `recheck` yet —
+   *  the merge requests that are yours are already re-read on every change
+   *  (`poll`), which is the gap GitHub's inbox has and this source does not. */
+  settled: threadSettled,
   project: (item) => item.repo || null,
 
   async whoami({ api, user = null }) { return user || (await api.get('/user')).body.username; },

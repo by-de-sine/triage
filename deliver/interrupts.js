@@ -70,6 +70,10 @@ export const INTERRUPTS = {
   // the two steps back toward the first call, for whoever wants them.
   crm: ['handed_to_me', 'changed_on_my_task', 'crm_unread'],
   questions: ['question_reply'],
+  // Decided 2026-12-03 (plan §17): §11.6's third kind of interrupt,
+  // "production on fire", got its first rule when the production in
+  // question turned out to be triage — a source nobody is reading.
+  health: ['source_down'],
 };
 
 /** Rules this set does not get to refuse, because something else already

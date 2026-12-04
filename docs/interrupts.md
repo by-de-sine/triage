@@ -11,6 +11,7 @@ landing. Which ones is a short named list of rules per source, not a tier.
 | GitHub · GitLab | `reply_to_my_review_comment` · `reply_to_my_comment` · `direct_mention` · `review_requested` · `new_pull_request` |
 | Calendar | `starts_in_15_min` · `new_invitation` |
 | CRM | `handed_to_me` · `changed_on_my_task` · `crm_unread` |
+| Health | `source_down` — a source triage has stopped reading ([grooming](grooming.md#a-source-that-stops-being-read)) |
 | Ledger · Home Assistant | nothing |
 
 The set and the tiers may disagree: `new_invitation` is a P1 and

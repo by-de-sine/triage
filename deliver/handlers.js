@@ -105,7 +105,7 @@ export function itemMessage(store, item, decisionId = null) {
     // A stored item that was never acted on is open, so a closed one has an
     // action row; the fallback keeps a hand-edited store from throwing.
     const a = last || { action: item.state, data: {} };
-    const action = a.action === 'snooze' || a.action === 'later' || a.action === 'mute' || a.action === 'done' || a.action === 'answer' || a.action === 'resolved' ? a.action : { snoozed: 'snooze', muted: 'mute' }[item.state] || item.state;
+    const action = a.action === 'snooze' || a.action === 'later' || a.action === 'mute' || a.action === 'done' || a.action === 'answer' || a.action === 'resolved' || a.action === 'expired' ? a.action : { snoozed: 'snooze', muted: 'mute' }[item.state] || item.state;
     return p0Message({ item, decision, event, acted: { action, until: item.state_until, marked: a.data?.marked, reason: a.data?.reason, choice: a.data?.choice ? `${a.data.choice}) ${a.data.label || ''}`.trim() : null, at: a.ts || null } });
   }
   const status = [];

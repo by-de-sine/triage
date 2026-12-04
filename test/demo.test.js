@@ -94,7 +94,7 @@ test('TRIAGE_DEMO=1 boots server.js on every fake: items from every source, noth
   // Poll each now rather than wait for the runner's stagger.
   for (const s of SOURCES) assert.equal((await fetch(`${base}/api/sources/${s}/run`, { method: 'POST' })).status, 200, s);
   const { sources } = await get('/api/sources');
-  assert.deepEqual(sources.map((s) => s.name).sort(), [...SOURCES].sort());
+  assert.deepEqual(sources.map((s) => s.name).sort(), [...SOURCES, 'health'].sort(), 'every source, and triage watching them');
   for (const s of sources) assert.ok(!s.error, `${s.name}: ${s.error}`);
   const { items } = await get('/api/items?limit=1000');
   assert.deepEqual([...new Set(items.map((i) => i.source))].sort(), [...SOURCES].sort(), 'the page shows items from every source');
@@ -116,7 +116,7 @@ test('TRIAGE_DEMO=1 boots server.js on every fake: items from every source, noth
 test('the demo with both forges off still boots, its items filed under alice', async (t) => {
   const { base, get } = await boot(t, { TRIAGE_GITHUB: 'off', TRIAGE_GITLAB: 'off' });
   for (const s of ['calendar', 'ha']) assert.equal((await fetch(`${base}/api/sources/${s}/run`, { method: 'POST' })).status, 200, s);
-  assert.deepEqual((await get('/api/sources')).sources.map((s) => s.name).sort(), ['calendar', 'crm', 'ha', 'ledger', 'questions']);
+  assert.deepEqual((await get('/api/sources')).sources.map((s) => s.name).sort(), ['calendar', 'crm', 'ha', 'health', 'ledger', 'questions']);
   assert.ok((await get('/api/items')).items.length > 0, 'the items are alice\'s, so the page shows them');
 });
 
@@ -130,6 +130,6 @@ test('an unavailable Questions identity leaves other sources running unless Ques
     TRIAGE_QUESTIONS_PROJECT: 'example/1',
   };
   const { get } = await boot(t, env);
-  assert.deepEqual((await get('/api/sources')).sources.map(({ name }) => name), ['github']);
+  assert.deepEqual((await get('/api/sources')).sources.map(({ name }) => name), ['github', 'health']);
   await assert.rejects(boot(t, { ...env, TRIAGE_QUESTIONS: 'on' }), /questions: off.*HTTP 503/);
 });

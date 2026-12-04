@@ -52,6 +52,11 @@ With no source configured at all, the process says so and exits.
 
 `TRIAGE_RANK_*` — see [ranking](ranking.md#configuration).
 
+## Grooming
+
+`TRIAGE_EXPIRE_BELOW`, `TRIAGE_RECHECK_*` and `TRIAGE_SOURCE_DOWN_MIN` — see
+[grooming](grooming.md#configuration).
+
 ## The preferences file
 
 `TRIAGE_PREFS` (default `preferences.json` beside the `.env`) says what

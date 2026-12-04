@@ -29,6 +29,8 @@ import crmRules from './rules/crm.js';
 import { TwentyApi } from './lib/twenty-api.js';
 import questions from './sources/questions.js';
 import questionRules from './rules/questions.js';
+import health from './sources/health.js';
+import healthRules from './rules/health.js';
 import { GitHubProjectsApi } from './lib/github-projects.js';
 import { createQuestionSubmitter } from './sources/question-submission.js';
 import { existsSync } from 'node:fs';
@@ -47,7 +49,7 @@ const store = new Store(cfg.db);
 // because a reply on GitLab is the same observation as a reply on GitHub.
 // `fake` is the canned forge from test/, which answers who you are (alice)
 // and says which repositories its open set covers.
-const sources = [], extras = {}, rules = {}, identity = {};
+const sources = [], extras = {}, rules = {}, identity = {}, whoami = {};
 async function forge(name, source, c, Api, tokenOf, apiOpts = {}, demoApi) {
   const NAME = name.toUpperCase();
   if (c.mode === 'off') { log(`${name}: off (TRIAGE_${NAME}=off)`); return null; }
@@ -70,20 +72,25 @@ async function register(name, source, c, api, note = '') {
   catch (e) {
     // A forge that is merely available — not insisted on — must not stop
     // the box: a stale `glab` token for the wrong instance, or an outage
-    // at boot, is that forge off until the next restart, said out loud.
-    log(`${name}: off — cannot resolve who you are at ${api.base} (${e.message}); set ${NAME}_USER${c.mode === 'on' ? '' : `, or TRIAGE_${NAME}=off`}`);
+    // at boot. But it is not *off* either (plan §17, 2026-12-03): one
+    // failed request at boot used to leave the forge unread until the next
+    // restart, and nobody restarts a process that looks fine. It registers
+    // without an identity, the runner asks again before every poll, and
+    // until it answers each run is a recorded failure the health source
+    // can see.
+    log(`${name}: cannot resolve who you are at ${api.base} (${e.message}) — will keep asking before each poll; set ${NAME}_USER to skip the question${c.mode === 'on' ? '' : `, or TRIAGE_${NAME}=off`}`);
     if (c.mode === 'on') process.exit(1);
-    return null;
+    whoami[name] = () => source.whoami({ api, user: c.user });
   }
   const watched = c.issues.repos || c.issues.projects || [];
   sources.push(source);
   extras[name] = { api, all: c.all, issues: c.issues };
-  identity[name] = me;
+  if (me != null) identity[name] = me;
   rules[name] = threadRules;
   // Issues as state (plan §12.3 item 2): the inbox carries none, so the open
   // set of each listed repository is read whole and reconciled. Which ones
   // is yours to say, as config (§12.7); unset, the source is the inbox alone.
-  log(`${name}: ${api.base} as ${me}${note}${watched.length ? `; open issues as state from ${watched.join(', ')} every ${Math.round(c.issues.everyMs / 60_000)} min` : '; issues as state off — no repository named'}`);
+  log(`${name}: ${api.base} as ${me ?? 'somebody not yet known'}${note}${watched.length ? `; open issues as state from ${watched.join(', ')} every ${Math.round(c.issues.everyMs / 60_000)} min` : '; issues as state off — no repository named'}`);
   return api;
 }
 await forge('github', github, cfg.github, GitHubApi, githubToken, { tokensDir: cfg.github.tokensDir }, async () => (await import('./test/fake-github.js')).demoGithub());
@@ -144,8 +151,18 @@ if (cal) { sources.push(calendar); rules.calendar = calendarRules; }
 if (led) { sources.push(ledger); rules.ledger = ledgerRules; }
 if (hass) { sources.push(ha); rules.ha = haRules; }
 if (twenty) { sources.push(crm); rules.crm = crmRules; }
+// Triage's own health (plan §17): a source that stops being read becomes
+// an item and an interrupt. Registered last, so it watches every source
+// above it — except one that raises its own alarm — and only when there is
+// something to watch.
+const watched = sources.filter((s) => !s.selfAlarm).map((s) => s.name);
+if (sources.length && cfg.groom.downMs > 0) { sources.push(health); rules.health = healthRules; }
 if (!sources.length) { log('no source is configured: set GITHUB_TOKEN (or log gh in), GITLAB_TOKEN, or one of the other sources'); process.exit(1); }
-if (!user) { log(`items belong to nobody: no forge is on, so there is no login to file them under — set GITHUB_TOKEN or GITLAB_TOKEN`); process.exit(1); }
+// An empty store and no identity — no forge on, or the only one could not
+// say who you are at boot — has nobody to file an item under, so this exits
+// and the supervisor's restart is the retry. The runner's own retry (plan
+// §17) is for a store that already knows whose it is.
+if (!user) { log(`items belong to nobody: the store is empty and no forge could say who you are${Object.keys(whoami).length ? ` (${Object.keys(whoami).join(', ')} did not answer)` : ''} — set GITHUB_TOKEN or GITLAB_TOKEN, or GITHUB_USER / GITLAB_USER to skip the question`); process.exit(1); }
 log(`items belong to ${user}; store ${cfg.db}; env ${cfg.envFile || 'none read'}; commit ${cfg.commit || 'unknown'}`);
 
 // The one action path: the Slack buttons, POST /api/items/:id/act and the
@@ -192,10 +209,13 @@ if (cfg.rank.backfill) {
   const b = backfill(store, { user, identity, rules, rank, limit: cfg.rank.backfill, log });
   if (!b.ranked) log(`rank: nothing to backfill (${store.countUnranked(user)} unranked)`);
 }
+const startedAt = new Date().toISOString();
+log(`groom: ${cfg.groom.expireBelow > 0 ? `news leaves once its time term is under ${cfg.groom.expireBelow}` : 'news never expires (TRIAGE_EXPIRE_BELOW=0)'}; ${cfg.groom.recheckEveryMs > 0 ? `the top ${cfg.groom.recheckTop} and the ${cfg.groom.recheckSweep} longest unchecked are re-read every ${Math.round(cfg.groom.recheckEveryMs / 60_000)} min (${sources.filter((s) => s.recheck).map((s) => s.name).join(', ') || 'no source can'})` : 'no recheck (TRIAGE_RECHECK_EVERY_MIN=0)'}; ${cfg.groom.downMs > 0 ? `a source unread for ${Math.round(cfg.groom.downMs / 60_000)} min is a P0 (${watched.join(', ') || 'none watched'})` : 'no source alarm (TRIAGE_SOURCE_DOWN_MIN=0)'}`);
 const runner = new Runner(store, sources, {
-  user, identity,
+  user, identity, whoami,
   rules,
   deliver, rank,
+  groom: cfg.groom,
   extras: { ...extras, calendar: cal?.feed
     ? { feed: cal.feed, calendarId: cfg.calendar.id, tz: cfg.slack.tz, fetchMs: cfg.calendar.fetchMs, windowMs: cfg.calendar.windowMs, soonMs: cfg.calendar.soonMs }
     : { api: cal?.api ?? null, calendarId: cfg.calendar.id || 'primary', windowMs: cfg.calendar.windowMs, soonMs: cfg.calendar.soonMs }, ledger: led || {}, ha: { api: hass, lists: cfg.ha.lists, dashboard: cfg.ha.dashboard },
@@ -203,6 +223,7 @@ const runner = new Runner(store, sources, {
     // the last read's error into it and its clock half reads it back, so the
     // alarm for a CRM that never answers can say why. `startedAt` is when
     // that clock starts if no read has ever completed.
+    health: { runs: () => store.runs(), sources: () => watched.map((name) => ({ name, every: runner.every.get(name) })), downMs: cfg.groom.downMs, startedAt },
     crm: { api: twenty, url: twenty?.url || null, self: cfg.crm.self, agents: cfg.crm.agents, projects: cfg.crm.projects, staleMs: cfg.crm.staleMs, health: { startedAt: new Date().toISOString(), error: null } } },
   log,
 });

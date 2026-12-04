@@ -18,19 +18,30 @@
 // the inbox is not "gone" for being absent from a set it was never in —
 // and the ingestion mode is recorded on the item for that reason.
 //
+// **And a recheck, since plan §17.** The inbox only speaks of a thread when
+// something on it notifies you, and your own merge or your own reply never
+// does — so an item can sit at the top of the list for months saying
+// "someone is waiting on you" about a thread you closed that afternoon.
+// `recheck` is handed open items by the runner, asks GitHub about each one
+// directly (one subject call; the comment lists only when it has moved),
+// and returns them as batches; `settled` then says which have stopped
+// needing you.
+//
 // Cursor: { last_modified, threads: { [thread id]: { updated_at, seen, key } },
 //           issues: { read_at, repos, open: [key], complete, error } }.
 // A thread whose updated_at has not moved costs nothing; one that has costs
 // one subject call and, for issues and PRs, up to three list calls. The
 // open set costs one list call per repository per page, once per cadence.
 import { isBot, nextLink, sameLogin } from '../lib/util.js';
-import { threadTime, sameRepos } from '../lib/forge.js';
+import { threadTime, threadSettled, sameRepos } from '../lib/forge.js';
 
 const KINDS = { PullRequest: 'pull', Issue: 'issue', Commit: 'commit', Release: 'release', Discussion: 'discussion', CheckSuite: 'checks', RepositoryInvitation: 'invitation', SecurityAlert: 'alert' };
 const ROLE_BY_REASON = { author: 'authored', mention: 'mentioned', team_mention: 'mentioned', review_requested: 'review_requested', assign: 'assigned', comment: 'commented', state_change: 'subscribed', subscribed: 'subscribed', manual: 'subscribed', ci_activity: 'subscribed', invitation: 'subscribed', security_alert: 'subscribed' };
 const CURSOR_TTL_MS = 30 * 86_400_000;
 const MAX_PAGES = 20; // 1,000 threads; a safety cap, not a design limit
 const ISSUE_PAGES = 10; // 1,000 open issues per repository; the same kind of cap
+/** A recheck is housekeeping: it stops well before the inbox would. */
+const RECHECK_FLOOR = 500;
 const lower = (s) => String(s || '').toLowerCase();
 
 export function itemKey(n) {
@@ -65,6 +76,32 @@ export default {
    *  and nothing else anywhere near it, which is a bad list even when every
    *  row in it is scored correctly (plan §11.4 item 6). */
   time: threadTime,
+
+  /** Plan §17: when one of these has stopped needing you — merged, closed
+   *  or gone, or you spoke last. The reading is the thread's, so both
+   *  forges share it (lib/forge.js). */
+  settled: threadSettled,
+
+  /** Plan §17: GitHub's present word on items the inbox may never mention
+   *  again. One subject call each; a thread that has not moved since it was
+   *  last read costs nothing more. A thread that is no longer there (404,
+   *  410) comes back with the state `gone`, which `settled` reads as
+   *  finished — an item nobody can open is not waiting on anybody. Stops
+   *  early, leaving the rest unchecked for the next pass, when the token's
+   *  hourly allowance runs low: the inbox needs it more. */
+  async recheck({ api, items = [], me, log = () => {} }) {
+    const batches = [], checked = [];
+    for (const item of items) {
+      if (item.kind !== 'pull' && item.kind !== 'issue') { checked.push(item.key); continue; }
+      if (api.rate.remaining != null && api.rate.remaining < RECHECK_FLOOR) { log(`rate limit low (${api.rate.remaining}); recheck stops at ${checked.length} of ${items.length}`); break; }
+      try { batches.push(await rethread(api, item, me)); }
+      catch (e) { log(`${item.key}: recheck — ${e.message}`); }
+      // Checked even when it failed: one thread that always errors must not
+      // hold its place at the front of every sweep.
+      checked.push(item.key);
+    }
+    return { batches, checked };
+  },
 
   /** Plan §14.3: what a "project" is here, for the scoped layers of what
    *  interrupts you and of what a project is worth. A repository, which is
@@ -258,11 +295,18 @@ function openIssue(configured, s, me, { thread_id, first, nowIso }) {
  *  rules need. `upsertItem` replaces `data` whole; that is why. */
 function issueData(s, extra = {}) {
   return {
-    type: s.pull_request ? 'PullRequest' : 'Issue', number: s.number, state: s.merged ? 'merged' : s.state, author: s.user?.login || null, draft: !!s.draft,
+    type: s.pull_request ? 'PullRequest' : 'Issue', number: s.number, state: s.merged || s.merged_at ? 'merged' : s.state, closed_at: s.merged_at || s.closed_at || null, author: s.user?.login || null, draft: !!s.draft,
     assignees: (s.assignees || []).map((u) => u.login).filter(Boolean), labels: (s.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean),
     ...extra,
   };
 }
+
+/** Whether your review is requested on this pull request right now. GitHub
+ *  takes you off `requested_reviewers` when you submit one, so this is the
+ *  far end's own answer to "is somebody still waiting on my review" — what
+ *  keeps `settled` from reading a comment of yours as the answer. Absent
+ *  rather than false, so an item that was never asked carries nothing. */
+const awaiting = (s, me) => ((s.requested_reviewers || []).some((u) => sameLogin(u.login, me)) ? { awaiting_review: true } : {});
 
 /** One thread -> {item, events}. `known` is the cursor's memory of it;
  *  `governed` is the open set the state half speaks for. */
@@ -285,7 +329,7 @@ async function thread(api, n, known, me, governed = new Set(), reviewRequestsSin
   // The same fields the state half writes, plus what only the inbox knows;
   // and the mode, when the open set governs this issue, so an inbox write
   // does not take it out from under reconcile.
-  item.data = issueData(s, { reason: n.reason, thread_id: n.id, ...(kind === 'issue' && governed.has(key) ? { mode: 'open' } : {}) });
+  item.data = issueData(s, { reason: n.reason, thread_id: n.id, ...(kind === 'issue' && governed.has(key) ? { mode: 'open' } : {}), ...awaiting(s, me) });
   if (sameLogin(author, me)) item.my_role = 'authored';
   const actors = new Set(author ? [author] : []);
   if (!since) events.push({ key: `github:opened:${item.repo}#${num}`, ts: s.created_at, kind: 'opened', actor: author, body: s.body || '', url: s.html_url, data: {} });
@@ -306,28 +350,70 @@ async function thread(api, n, known, me, governed = new Set(), reviewRequestsSin
       reviewRequestNext = nextLink(requests.headers.get('link'));
     }
   }
-  const repoPath = `/repos/${item.repo}`;
+  await talk(api, item.repo, num, kind, since, actors, events);
+  item.actors = [...actors].filter(Boolean);
+  const latest = events.reduce((m, e) => (e.ts > m ? e.ts : m), n.updated_at);
+  item.last_activity = latest;
+  return { item, events, reviewRequestNext };
+}
+
+/** What was said on a thread since `since`: comments, and for a pull
+ *  request its review comments and reviews. Appended to `events` under the
+ *  keys every reader of a thread uses, so the inbox and a recheck never
+ *  double one. */
+async function talk(api, repo, num, kind, since, actors, events) {
+  const repoPath = `/repos/${repo}`;
   const comments = await api.list(`${repoPath}/issues/${num}/comments`, { params: { since } });
   for (const c of comments) {
     actors.add(c.user?.login);
     events.push({ key: `github:comment:${c.id}`, ts: c.created_at, kind: 'comment', actor: c.user?.login || null, body: c.body || '', url: c.html_url, data: { id: c.id, edited: c.updated_at !== c.created_at } });
   }
-  if (kind === 'pull') {
-    const rcs = await api.list(`${repoPath}/pulls/${num}/comments`, { params: { since } });
-    for (const c of rcs) {
-      actors.add(c.user?.login);
-      events.push({ key: `github:review_comment:${c.id}`, ts: c.created_at, kind: 'review_comment', actor: c.user?.login || null, body: c.body || '', url: c.html_url, data: { id: c.id, in_reply_to_id: c.in_reply_to_id || null, path: c.path || null } });
-    }
-    const reviews = await api.list(`${repoPath}/pulls/${num}/reviews`);
-    for (const r of reviews) {
-      if (!r.submitted_at || (since && r.submitted_at <= since)) continue;
-      if (r.state === 'COMMENTED' && !(r.body || '').trim()) continue; // the shell around inline comments
-      actors.add(r.user?.login);
-      events.push({ key: `github:review:${r.id}`, ts: r.submitted_at, kind: 'review', actor: r.user?.login || null, body: r.body || '', url: r.html_url, data: { id: r.id, state: r.state } });
-    }
+  if (kind !== 'pull') return;
+  const rcs = await api.list(`${repoPath}/pulls/${num}/comments`, { params: { since } });
+  for (const c of rcs) {
+    actors.add(c.user?.login);
+    events.push({ key: `github:review_comment:${c.id}`, ts: c.created_at, kind: 'review_comment', actor: c.user?.login || null, body: c.body || '', url: c.html_url, data: { id: c.id, in_reply_to_id: c.in_reply_to_id || null, path: c.path || null } });
   }
+  const reviews = await api.list(`${repoPath}/pulls/${num}/reviews`);
+  for (const r of reviews) {
+    if (!r.submitted_at || (since && r.submitted_at <= since)) continue;
+    if (r.state === 'COMMENTED' && !(r.body || '').trim()) continue; // the shell around inline comments
+    actors.add(r.user?.login);
+    events.push({ key: `github:review:${r.id}`, ts: r.submitted_at, kind: 'review', actor: r.user?.login || null, body: r.body || '', url: r.html_url, data: { id: r.id, state: r.state } });
+  }
+}
+
+/** One stored item, re-read from GitHub -> {item, events}. The item is the
+ *  stored one with its far-end fields refreshed — `upsertItem` replaces
+ *  `data` whole, so what only the inbox knew (the thread id, the reason,
+ *  the mode) is carried over. Events are whatever happened since the item's
+ *  last activity, under the inbox's own keys. */
+async function rethread(api, stored, me) {
+  const m = /^(.+)#(\d+)$/.exec(stored.key);
+  if (!m) return { item: stored, events: [] };
+  const [, repo, num] = m;
+  const base = { source: 'github', key: stored.key, kind: stored.kind, title: stored.title, url: stored.url, repo: stored.repo || repo, actors: stored.actors || [], my_role: stored.my_role, last_activity: stored.last_activity, last_seen: stored.last_seen };
+  let s;
+  try { s = (await api.get(`/repos/${repo}/${stored.kind === 'pull' ? 'pulls' : 'issues'}/${num}`)).body; }
+  catch (e) {
+    if (e.status !== 404 && e.status !== 410) throw e;
+    return { item: { ...base, data: { ...stored.data, state: 'gone' } }, events: [] };
+  }
+  // `read_through` is how far this thread has been read, which is not the
+  // same as when it last had activity: a retitle moves `updated_at` and is
+  // nobody speaking, so it must advance the watermark — or every later pass
+  // re-reads three lists — without making the item look newer than it is.
+  const { awaiting_review: _was, ...kept } = stored.data || {};
+  const item = { ...base, title: s.title || stored.title, url: s.html_url || stored.url, data: { ...kept, ...issueData(s), ...awaiting(s, me), read_through: s.updated_at || stored.data?.read_through || null } };
+  const since = [stored.last_activity, stored.data?.read_through].filter(Boolean).sort().at(-1) || null;
+  const events = [];
+  if (s.merged_at) events.push({ key: `github:merged:${repo}#${num}`, ts: s.merged_at, kind: 'state', actor: s.merged_by?.login || null, body: 'merged', url: s.html_url, data: { state: 'merged' } });
+  else if (s.closed_at && s.state === 'closed') events.push({ key: `github:closed:${repo}#${num}:${s.closed_at}`, ts: s.closed_at, kind: 'state', actor: null, body: 'closed', url: s.html_url, data: { state: 'closed' } });
+  // Unmoved since it was last read: the subject call was the whole cost.
+  if (since && s.updated_at && s.updated_at <= since) return { item, events };
+  const actors = new Set(item.actors);
+  await talk(api, repo, num, stored.kind, since, actors, events);
   item.actors = [...actors].filter(Boolean);
-  const latest = events.reduce((m, e) => (e.ts > m ? e.ts : m), n.updated_at);
-  item.last_activity = latest;
-  return { item, events, reviewRequestNext };
+  item.last_activity = events.reduce((a, e) => (e.ts > a ? e.ts : a), stored.last_activity || s.updated_at);
+  return { item, events };
 }

@@ -493,6 +493,7 @@ moved", no items — was decided against on 2026-09-12 (§11.9).*
    months against a list that only accumulates: whether the list is not
    being worked down or Done is the wrong verb decides what M6 builds.
    *Left open 2026-09-12 by the owner's call — a design question, not a prune.*
+   **Decided 2026-12-03, §17:** explicit, automatic and aggressive.
 5. ~~**Determinism, partially.**~~ Moot since §13: there is no model term,
    so the blend is a pure function of the store and `bin/replay.js` stays
    answerable.
@@ -1784,6 +1785,80 @@ read as the design source for the four ports and never merged from. It is
 archived beside triage's own backups, and this paragraph is the record of
 what it was.
 
+
+## 17. Grooming: the list is what needs you (2026-12-03)
+
+*Shipped; `docs/grooming.md` describes it. This section is why.*
+
+**What was found.** On 2026-12-03 the list held 751 open items, 587 of them
+untouched for a month. Its first row was a pull request the owner had
+written and merged two months earlier, ranked P0 at 0.99; the second was
+closed. Two Dones had ever been pressed. The causes, in the order they
+compound:
+
+1. **A verdict was frozen at its last event.** Rules run on fresh events
+   and nothing re-asks them. "Someone replied after you" stayed true of a
+   thread for ever.
+2. **`waiting` only rises**, so the oldest such verdict is the top of the
+   list by construction.
+3. **GitHub does not notify you of what you do.** Your merge and your
+   reply never reach the inbox, so the item was never read again and still
+   said `open`.
+4. **Even a known finish did not close anything.** 110 pull requests whose
+   items said merged or closed were open here; reconcile speaks only for
+   the open-issue set.
+5. **The GitHub source had been off for a week.** One failed `whoami` at a
+   restart on 2026-11-26 left it unregistered until the next restart, and
+   nothing said so.
+
+**What was decided** (the owner, 2026-12-03): the list is the items that
+require the owner's action, pruning is aggressive, finished threads are
+resolved automatically rather than held as news, and a source that has
+stopped being read is a P0. §11.7 item 4 and the held-or-dismissed call
+§12.7 left open are both answered by this.
+
+**What it is, and why it is not a fifth seam.** Two optional members on the
+source contract, added the way `due` and `reconcile` were:
+
+- `settled(item, { me, history })` — pure, like a rule, and applied by the
+  pipeline on every batch. The source says the item has stopped needing
+  you; the pipeline closes it as `resolved` by `source:<name>`, the row
+  reconcile already writes. No opinion enters the store: "merged" and "you
+  spoke last" are observations.
+- `recheck(ctx)` — the runner picks which open items are due (the top of
+  the list, then the longest unchecked) and the source asks the far end.
+  This is the only part that costs requests, and it is what makes
+  `settled` true of items a feed will never mention again.
+
+`expire` needs no member at all: `fading` is already a source's statement
+that nobody is waiting, so an item whose `fading` term has drained is
+closed on the clock. And the alarm is a source like any other —
+`sources/health.js` reads the runner's own run records as its far end.
+
+**"You spoke last" resolves rather than demotes.** A demoted item is still
+a row, and the complaint was rows. A reply reopens it through the existing
+path, so the cost of being wrong is one interrupt arriving as it would have
+anyway.
+
+**Measured on a copy of the store, the day it was built:** one pass took
+751 open items to 345 with only GitHub registered — 393 expired, and 17 of
+the 21 threads the first recheck read were resolved (merged, closed, or
+gone).
+
+**Not built, on purpose:**
+
+- *What is left is not all "requires your action".* About 150 open items
+  are P3 state — somebody else's CRM task, a ledger row an agent owns.
+  They are true and unfinished, so nothing here closes them; whether the
+  default list should show them at all is the next call.
+- *A recap.* The owner's other path for dismissal — "give me my recap" —
+  wants what left the list and why, and `actions` now records that for
+  every closure. Nothing draws it yet.
+- *Follow-up from a merge* — deploy, validate, monitor — as items of their
+  own. A merged pull request is finished; what it obliges is a new source
+  of items, not a reason to keep the old one.
+- *GitLab's `recheck`.* It shares `settled`; its poll already re-reads the
+  merge requests that are yours on every change, so the gap is smaller.
 
 ## Team questions in an organization Project
 
