@@ -26,12 +26,12 @@ npm run demo      # every source on its fake at http://127.0.0.1:3300
 server.js        boot: config, store, the sources that resolve, delivery, the runner, the API
 sources/         one file per source — github, gitlab, calendar, ledger, ha, crm, questions — and health, which watches the others
 rules/           thread.js (both forges), calendar, ledger, ha, crm — ordered, named, each with a claim
-deliver/         slack.js (the guards and the answer on every decision), notify.js (the webhook client),
-                 messages.js (the slack / discord / generic shapes), blocks.js (the app's messages and views),
+deliver/         slack.js (the guards and the answer on every decision, and when the brief goes), notify.js (the webhook client),
+                 messages.js (the slack / discord / generic shapes), brief.js (the brief in each shape), blocks.js (the app's messages and views),
                  handlers.js (the app's buttons, /triage, Home), interrupts.js (what may interrupt, four layers)
-lib/             store, runner, pipeline, rules, actions (act), lists, rank, backfill, aggregates, reports,
+lib/             store, runner, pipeline, rules, actions (act), lists, brief, rank, backfill, aggregates, reports,
                  api, config, forge-api + forge (both forges), ics, google-api, ha-api, twenty-api, util
-public/          the list page and the stats page — static, no build
+public/          the page (the brief and the list) and the stats page — static, no build
 bin/replay.js    run the rules over one real thread, step by step, writing nothing
 bin/google-consent.js  the one browser step for the Google calendar path
 slack/           the Slack app manifest
@@ -199,6 +199,7 @@ forge and writing nothing. For the calendar, the equivalent is
 | a rule | `rules.test.js` (and `rank.test.js` if it changes what the rule is worth) |
 | the ranker | `rank.test.js` |
 | the list, the counts, a report | `lists.test.js`, `aggregates.test.js`, `reports.test.js` (a new report is an entry in `lib/reports.js` and a case here) |
+| the brief — which lane an item is in, what the message says, when it goes | `brief.test.js` |
 | what may interrupt — layers, statements, projects | `interrupts.test.js` |
 | reading config or the preferences file | `config.test.js` |
 | what a message says | `slack.test.js` or `handlers.test.js`, against `deliver/blocks.js` |

@@ -7,13 +7,13 @@ sources/            rules/              deliver/                    act
   github   ─┐                                    ┌─ interrupt: one message per verdict that interrupts (Slack, Discord, any webhook)
   gitlab    ┤                                    │
   calendar  ┤                                    │
-  ledger    ┼─▶ items · events (sqlite) ─▶ tier ─┤
-  ha        ┤        ▲   ▲                       └─ the list: the page · /api/lists · /triage · Home tab (everything else)
+  ledger    ┼─▶ items · events (sqlite) ─▶ tier ─┼─ the brief: the page's opening view · /api/brief · one message a day (the few that need you, the rest counted)
+  ha        ┤        ▲   ▲                       └─ the list: the page · /api/lists · /triage · Home tab (everything)
   crm      ─┘        │   └─ the clock (a snooze ending, a meeting 15 min out, a CRM unread too long)
                      │      and reconcile (a ledger row, chore, task or open issue that is gone)
                      │      and grooming (a thread merged or answered, news faded out — see grooming.md)
                      └── decisions (every verdict, delivered or not)
-                     └── actions ◀── done · snooze · later · mute · open · answer ◀── buttons, page, POST /act
+                     └── actions ◀── done · snooze · later · mute · open · answer · seen ◀── buttons, page, POST /act
 ```
 
 **Source → item → rule → delivery**, with **act** as the one write path
@@ -125,6 +125,13 @@ which one runs:
   for what nobody pressed — with later interrupts replied into its
   thread; `/triage`; a Home tab republished when the lists change.
 
+**The brief** (`lib/brief.js`, `deliver/brief.js`) is the other thing
+delivery sends: once a day, the few items that need you and the rest as
+counts — a read of the store like the lists, which lane an item is in
+taken from its tier and the time curve its source picked. It writes no
+verdict and changes no state; what it posted is kept under `deliver:brief`
+in `cursors`.
+
 See [interrupts](interrupts.md).
 
 ## Act
@@ -145,7 +152,7 @@ SQLite in WAL mode, at `TRIAGE_DB` (default
 | `decisions` | every verdict: rule, tier, reason, the whole `matches` set, `event_ids`, what delivery did, and `by` (`rule`, or `wake`) |
 | `actions` | everything done to an item, by whom — you, `system` (a wake, an expiry) or `source:<name>` (resolved there) |
 | `deliveries` | which message carries which item: `sent`, `held`, `dropped`; `message_ts` is Slack's id (null from a webhook, which returns none); `thread_ts` marks a follow-up replied into the item's DM |
-| `cursors`, `source_runs` | per-source cursor and read health |
+| `cursors`, `source_runs` | per-source cursor and read health; `cursors` also holds `deliver:brief`, the day the brief last went and ninety days of which items each one named |
 
 **The schema migrates itself at boot**, idempotently: `CREATE IF NOT
 EXISTS`, columns added when `PRAGMA table_info` says they are missing, and
