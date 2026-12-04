@@ -151,6 +151,36 @@ test('expire: a bot talking over somebody who is waiting does not let the thread
   s.close();
 });
 
+test('expire: a Done pressed while the poll that reopens it is in flight does not hide the ask that reopened it', async () => {
+  const s = new Store();
+  const rank = new Ranker({ shapes: { github: threadTime }, now: () => T0 });
+  const o = opts({ rank, settled: null });
+  await ingest(s, { user: ME, source: 'github', batches: [batch([ev('b0', 'comment', 'ci[bot]', '2026-09-01T00:00:00Z')])] }, o);
+  const id = s.items()[0].id;
+  // The poll read its clock at T0; the press lands a minute later, before
+  // the poll's verdict is written — which is then stamped T0, the earlier.
+  s.setState(id, 'done'); s.addAction({ item_id: id, action: 'done', by: 'web' }, '2026-09-10T00:01:00.000Z');
+  await ingest(s, { user: ME, source: 'github', batches: [batch(waiting())] }, o);
+  assert.equal(s.item(id).state, 'open', 'ann replied: it is back');
+  await ingest(s, { user: ME, source: 'github', batches: [batch([ev('b1', 'comment', 'ci[bot]', '2026-09-02T00:00:00Z')])] }, opts({ rank, settled: null, now: new Date('2026-09-10T00:05:00Z') }));
+  assert.equal(rank.time(s.item(id), T0).name, 'fading');
+  assert.deepEqual(expire(s, { user: ME, below: 0.01 }, { rank, now: new Date('2026-09-20T00:00:00Z') }), [], 'the ask that reopened it still holds it');
+  s.close();
+});
+
+test('expire: a review still requested of you keeps a thread that has only ever been news', async () => {
+  const s = new Store();
+  const rank = new Ranker({ shapes: { github: threadTime }, now: () => T0 });
+  const o = opts({ rank, settled: null });
+  const bot = (key, data) => batch([ev(`b${key}`, 'comment', 'ci[bot]', '2026-09-01T00:00:00Z')], { key, my_role: 'subscribed', data });
+  await ingest(s, { user: ME, source: 'github', batches: [bot('o/r#1', { state: 'open' }), bot('o/r#2', { state: 'open' })] }, o);
+  // A recheck learns the review is requested, with no new event to say so.
+  await ingest(s, { user: ME, source: 'github', batches: [batch([], { key: 'o/r#1', my_role: 'subscribed', data: { state: 'open', awaiting_review: true } })] }, o);
+  assert.equal(rank.time(s.itemByKey(ME, 'github', 'o/r#1'), T0).name, 'waiting');
+  assert.deepEqual(expire(s, { user: ME, below: 0.01 }, { rank, now: T0 }).map((i) => i.key), ['o/r#2'], 'the bot-only thread nobody asked you about still goes');
+  s.close();
+});
+
 /** A store with one waiting P0 on o/r#1 and a runner whose GitHub is `rt`. */
 async function boot(rt, { groom = { recheckEveryMs: 15 * 60_000, expireBelow: 0.01 }, whoami = {}, identity = { github: ME } } = {}) {
   const store = new Store();

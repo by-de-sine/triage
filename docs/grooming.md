@@ -45,7 +45,9 @@ days. Items on any other curve never expire: they are somebody waiting, or
 a fact that is still true. Nor does an item that *was* somebody waiting at
 any point since it was last opened, even when its latest verdict is news —
 a bot commenting under an unanswered question does not make the question
-expire. That item leaves when it is settled.
+expire. That item leaves when it is settled. A pull request on which your review is
+still requested follows `waiting` whatever its last verdict, so it does not
+expire either.
 
 ## Recheck
 
