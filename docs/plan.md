@@ -524,6 +524,8 @@ ranker, not before one. §12.6 carries M7.
   2026-09-12 (the owner): no.** The batch and the digest went with #15 and
   nothing replaces them in triage — the seat is where a digest belongs
   (§13.2), and the interrupt set is the only delivery there is.
+  *(2026-12-03, §18: no longer. The brief is a second delivery, one message
+  a day, on the evidence there.)*
 - ~~**The interrupt set.**~~ **Decided 2026-09-10 (the owner), shipped with
   M5:** today's four GitHub P0 rules plus `new_invitation` on the calendar
   — a P1, which is the point of making it a rule list and not a tier. The owner
@@ -1859,6 +1861,98 @@ gone).
   of items, not a reason to keep the old one.
 - *GitLab's `recheck`.* It shares `settled`; its poll already re-reads the
   merge requests that are yours on every change, so the gap is smaller.
+
+## 18. The brief: the few that need you, the rest as counts (2026-12-03)
+
+*Written 2026-11-09 from the owner's own account of using it, and rebuilt
+on top of §17 the day grooming shipped: "I find the reports overwhelming,
+so I don't read them, but I'm still dropping tasks that I wish I'd wrapped
+up earlier … instead of hitting me with everything we should be presenting
+the user with choice items and aggregations." What shipped is in
+[using](using.md#the-brief) and [interrupts](interrupts.md#the-brief);
+this section is why.*
+
+§11 made the list the product and retired every second channel (§11.3:
+"nothing is pending for a second channel"; §11.9: "the interrupt set is the
+only delivery there is"). That holds only if the list is read. On
+2026-11-09, nine weeks in, two actions had ever been taken and 61
+interrupts sent, none acted on. §17 answered half of why: the list was
+mostly finished work, and now it is not. It does not answer the other
+half:
+
+- **An interrupt is said once.** If that minute was a bad one, nothing says
+  it again.
+- **Most of what is yours never interrupts**, by design: a decision an
+  agent is waiting on, a task past its date, an undated thing that is
+  simply yours. With the digest retired, those were only ever on a page.
+- **A groomed list is still a list.** §17 measured 345 open after its
+  first pass, about 150 of them P3 state that is true and unfinished. It
+  still asks to be scrolled before it says what matters today.
+
+*Built:* **the brief** (`lib/brief.js`): the same store, read without
+asking the reader to sort it first. Which lane an item is in is read off
+what the rules and the source already said: the tier's meaning (P0 someone
+is waiting, P1 yours and moving) and the time curve the source picked
+(`fading` is news whatever its tier; a `spike` that has passed is a meeting
+that happened).
+
+- **needs you**: those from this week, in rank order, five at a time;
+- **slipping**: an older one, on the day it crosses 7, 14, 30, 60 or 90
+  days, and not again until the next line. Read from the clock alone, so
+  nothing has to remember what was said;
+- **still waiting** and **yours, no date**: a count and its oldest;
+- **folded away**: everything else, as counts by the rule that put it
+  there. A count is the list narrowed to that rule (`?rule=`).
+
+It is the page's opening view (the list is one press away and is the
+whole of it, as before), `GET /api/brief`, and **one message a day**, at
+`TRIAGE_BRIEF` (08:00), through whatever delivery is configured, on a day
+there is something to say. A day with nothing to name sends nothing.
+
+This reverses §11.3 and §11.9's "no second channel" on the evidence above, and keeps
+what that decision was protecting: the brief restates nothing from the
+middle of the list. It names at most eight items and counts the rest.
+
+### 18.1 How it reads grooming
+
+The brief was first built beside its own fixes for what §17 later fixed
+properly: a sweep of GitHub threads closed at the far end, and a forge
+registered when it was down at boot. Both were dropped for §17's
+`settled`, `recheck` and boot retry. What is left is fitted to §17:
+
+- **Slipping is honest now.** Before §17, an old P0 was as likely to be a
+  merged pull request as a person waiting, and naming it at fourteen days
+  would have been noise. With finished threads and "you spoke last"
+  resolved, what is left in *needs you* past a week is somebody waiting.
+- **A source that has stopped reading is not a lane.** The first brief
+  had a "not being read" line of its own. The health source now makes
+  that a P0 item, which the brief names under *needs you*. Two mentions of
+  one outage is the noise §17 declined for the CRM.
+- **What grooming holds, the brief names.** §17 keeps a thread open when
+  somebody was waiting on it since it was last opened, even when the
+  latest verdict is a bot's news (`holding` in `lib/pipeline.js`). Read by
+  its latest verdict, the brief would fold that thread into *bot only*,
+  the one place it must not be. So an item `holding` answers for is read
+  by the verdict that holds it: its tier, its sentence, and its wait from
+  when it landed.
+- **Folded counts shrink on their own.** News expires after about three
+  days, so *folded away* is mostly state, not a backlog of notifications.
+
+### 18.2 What this does not do, and what would show it worked
+
+- **No model, still.** The brief is counts and the rules' own sentences.
+  Whether a model should write a better sentence is the seat's question
+  (§13.5), and the seat can read `/api/brief` instead of the whole queue.
+- **No bulk action.** A folded count opens the list narrowed to that rule;
+  "Done all 90" is not offered. With the brief as the opening view the
+  pile costs nothing, and a bulk Done on a forge is that many writes to
+  the far end.
+- **`/triage` and the Home tab** still draw the list. They follow when the
+  app exists in production.
+- **The measure.** `deliver:brief` in the store keeps ninety days of which
+  items each brief named. Against `actions`, that answers the question §15
+  could not: of what was said, what did the owner act on, and how long
+  after. Before: 2 actions in nine weeks, 0 on anything delivered.
 
 ## Team questions in an organization Project
 
