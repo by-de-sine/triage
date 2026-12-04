@@ -42,6 +42,12 @@ test('settled: finished unless somebody spoke after it finished; answered when y
   assert.equal(s(item({ state: 'merged', closed_at: '2026-09-01T05:00:00Z' }), [...waiting(), ev('c5', 'comment', 'ann', '2026-09-01T06:00:00Z'), ev('c6', 'comment', ME, '2026-09-01T07:00:00Z')]), 'it was merged', 'and once answered it is finished again');
   assert.equal(s(item({ state: 'closed', mode: 'open' }, { kind: 'issue' }), waiting()), null, 'an issue the open set governs is reconcile\'s to resolve');
   assert.equal(s({ kind: 'release', data: {} }, []), null, 'not a thread');
+  // Gone is final: nobody can answer under a thread nobody can open.
+  assert.equal(s(item({ state: 'gone', closed_at: '2026-09-01T05:00:00Z' }), [...waiting(), ev('c5', 'comment', 'ann', '2026-09-01T06:00:00Z')]), 'it is no longer there');
+  // A comment is not the review that was asked for.
+  const answered = [...waiting(), ev('c3', 'comment', ME, '2026-09-01T03:00:00Z')];
+  assert.equal(s(item({ awaiting_review: true }), answered), null, 'your review is still requested');
+  assert.equal(s(item({ awaiting_review: true, state: 'merged' }), answered), 'it was merged', 'and a merge ends that too');
 });
 
 test('ingest: a merge closes the item, attributed to the source, and the interrupt is not sent for it', async () => {
@@ -127,6 +133,24 @@ test('expire: news that has faded out leaves; somebody waiting, however old, nev
   s.close();
 });
 
+test('expire: a bot talking over somebody who is waiting does not let the thread expire', async () => {
+  const s = new Store();
+  const rank = new Ranker({ shapes: { github: threadTime }, now: () => T0 });
+  const o = opts({ rank, settled: null });
+  await ingest(s, { user: ME, source: 'github', batches: [batch(waiting())] }, o);
+  const r = await ingest(s, { user: ME, source: 'github', batches: [batch([ev('b1', 'comment', 'ci[bot]', '2026-09-02T00:00:00Z')])] }, o);
+  const id = s.items()[0].id;
+  assert.equal(r.decisions[0].rule, 'bot_only');
+  assert.equal(rank.time(s.item(id), T0).name, 'fading', 'the latest verdict is news');
+  assert.deepEqual(expire(s, { user: ME, below: 0.01 }, { rank, now: T0 }), [], 'but ann is still waiting');
+  // Once it has been closed, what came before no longer holds it.
+  s.setState(id, 'done'); s.addAction({ item_id: id, action: 'done', by: 'web' }, '2026-09-11T00:00:00.000Z');
+  s.setState(id, 'open');
+  await ingest(s, { user: ME, source: 'github', batches: [batch([ev('b2', 'comment', 'ci[bot]', '2026-09-03T00:00:00Z')])] }, opts({ rank, settled: null, now: new Date('2026-09-12T00:00:00Z') }));
+  assert.deepEqual(expire(s, { user: ME, below: 0.01 }, { rank, now: new Date('2026-09-20T00:00:00Z') }).map((i) => i.key), ['o/r#1']);
+  s.close();
+});
+
 /** A store with one waiting P0 on o/r#1 and a runner whose GitHub is `rt`. */
 async function boot(rt, { groom = { recheckEveryMs: 15 * 60_000, expireBelow: 0.01 }, whoami = {}, identity = { github: ME } } = {}) {
   const store = new Store();
@@ -178,6 +202,26 @@ test('recheck: an unmoved thread costs one call; one that is gone is resolved; a
   assert.deepEqual([out.batches.length, out.checked], [0, ['o/r#9', 'o/r@release:1']]);
   const low = await github.recheck({ api: { rate: { remaining: 100 } }, items: [{ key: 'o/r#9', kind: 'pull', data: {} }], me: ME });
   assert.deepEqual(low.checked, [], 'the allowance is the inbox\'s first');
+});
+
+test('recheck: a review still requested of you is carried onto the item, and a retitle is read once', async () => {
+  const subject = (over) => ({ ...pull({ repo: 'o/r', number: 1, title: 'T', author: 'ann', created_at: '2026-08-30T00:00:00Z', requested_reviewers: [ME] }), updated_at: '2026-09-05T00:00:00Z', ...over });
+  const rt = { '/repos/o/r/pulls/1': subject(), '/repos/o/r/issues/1/comments': [comment(91, ME, '2026-09-04T00:00:00Z', 'looking tomorrow')], '/repos/o/r/pulls/1/comments': [], '/repos/o/r/pulls/1/reviews': [] };
+  const { store, runner, api, tick } = await boot(rt);
+  await runner.run('github');
+  let item = store.itemByKey(ME, 'github', 'o/r#1');
+  assert.deepEqual([item.state, item.data.awaiting_review, item.data.read_through], ['open', true, '2026-09-05T00:00:00Z'], 'you spoke last, but the review is still owed');
+  assert.equal(item.last_activity, '2026-09-04T00:00:00Z', 'a retitle is not activity');
+  // The same retitled thread costs one call next time, not four.
+  const before = api.calls.length;
+  tick(16); await runner.run('github');
+  assert.deepEqual(api.calls.slice(before).filter((u) => /\/repos\//.test(u)).map((u) => new URL(u).pathname), ['/repos/o/r/pulls/1']);
+  // You review; GitHub takes you off the list; now the wait is theirs.
+  api.routes['/repos/o/r/pulls/1'] = subject({ requested_reviewers: [], updated_at: '2026-09-06T00:00:00Z' });
+  api.routes['/repos/o/r/pulls/1/reviews'] = [{ id: 5, user: { login: ME }, submitted_at: '2026-09-06T00:00:00Z', state: 'APPROVED', body: 'ok', html_url: 'u' }];
+  tick(16); await runner.run('github');
+  item = store.itemByKey(ME, 'github', 'o/r#1');
+  assert.deepEqual([item.state, item.data.awaiting_review], ['done', undefined]);
 });
 
 test('which items are rechecked: the top of the list, then the longest unchecked, nothing checked inside the interval', async () => {

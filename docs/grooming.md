@@ -25,7 +25,9 @@ reason or null. Both forges use the same reading of a thread
   you has spoken since it finished. A question asked under a merged pull
   request keeps it, until you answer.
 - **You spoke last.** Once you have replied or reviewed, the wait is
-  theirs. A bot commenting after you changes nothing.
+  theirs. A bot commenting after you changes nothing. A pull request on
+  which your review is still requested is the exception: a comment is not
+  the review that was asked for.
 
 A settled item is not reopened by the events that settled it: "your pull
 request was merged" no longer brings back something you had closed. New
@@ -40,7 +42,10 @@ release, a merge of yours, a CRM note. Once such an item's time term is
 under `TRIAGE_EXPIRE_BELOW` it is closed with an `expired` action. At the
 default (0.01, with a twelve-hour half-life) that is a little over three
 days. Items on any other curve never expire: they are somebody waiting, or
-a fact that is still true.
+a fact that is still true. Nor does an item that *was* somebody waiting at
+any point since it was last opened, even when its latest verdict is news —
+a bot commenting under an unanswered question does not make the question
+expire. That item leaves when it is settled.
 
 ## Recheck
 

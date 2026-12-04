@@ -1841,8 +1841,9 @@ path, so the cost of being wrong is one interrupt arriving as it would have
 anyway.
 
 **Measured on a copy of the store, the day it was built:** one pass took
-751 open items to 343 with only GitHub registered — 402 expired, 9 of the
-11 open GitHub P0/P1 threads resolved (merged, closed, or gone).
+751 open items to 345 with only GitHub registered — 393 expired, and 17 of
+the 21 threads the first recheck read were resolved (merged, closed, or
+gone).
 
 **Not built, on purpose:**
 

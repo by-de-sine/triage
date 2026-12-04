@@ -158,7 +158,11 @@ if (twenty) { sources.push(crm); rules.crm = crmRules; }
 const watched = sources.filter((s) => !s.selfAlarm).map((s) => s.name);
 if (sources.length && cfg.groom.downMs > 0) { sources.push(health); rules.health = healthRules; }
 if (!sources.length) { log('no source is configured: set GITHUB_TOKEN (or log gh in), GITLAB_TOKEN, or one of the other sources'); process.exit(1); }
-if (!user) { log(`items belong to nobody: no forge is on, so there is no login to file them under — set GITHUB_TOKEN or GITLAB_TOKEN`); process.exit(1); }
+// An empty store and no identity — no forge on, or the only one could not
+// say who you are at boot — has nobody to file an item under, so this exits
+// and the supervisor's restart is the retry. The runner's own retry (plan
+// §17) is for a store that already knows whose it is.
+if (!user) { log(`items belong to nobody: the store is empty and no forge could say who you are${Object.keys(whoami).length ? ` (${Object.keys(whoami).join(', ')} did not answer)` : ''} — set GITHUB_TOKEN or GITLAB_TOKEN, or GITHUB_USER / GITLAB_USER to skip the question`); process.exit(1); }
 log(`items belong to ${user}; store ${cfg.db}; env ${cfg.envFile || 'none read'}; commit ${cfg.commit || 'unknown'}`);
 
 // The one action path: the Slack buttons, POST /api/items/:id/act and the

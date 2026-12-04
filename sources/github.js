@@ -94,7 +94,7 @@ export default {
     for (const item of items) {
       if (item.kind !== 'pull' && item.kind !== 'issue') { checked.push(item.key); continue; }
       if (api.rate.remaining != null && api.rate.remaining < RECHECK_FLOOR) { log(`rate limit low (${api.rate.remaining}); recheck stops at ${checked.length} of ${items.length}`); break; }
-      try { batches.push(await rethread(api, item)); }
+      try { batches.push(await rethread(api, item, me)); }
       catch (e) { log(`${item.key}: recheck — ${e.message}`); }
       // Checked even when it failed: one thread that always errors must not
       // hold its place at the front of every sweep.
@@ -301,6 +301,13 @@ function issueData(s, extra = {}) {
   };
 }
 
+/** Whether your review is requested on this pull request right now. GitHub
+ *  takes you off `requested_reviewers` when you submit one, so this is the
+ *  far end's own answer to "is somebody still waiting on my review" — what
+ *  keeps `settled` from reading a comment of yours as the answer. Absent
+ *  rather than false, so an item that was never asked carries nothing. */
+const awaiting = (s, me) => ((s.requested_reviewers || []).some((u) => sameLogin(u.login, me)) ? { awaiting_review: true } : {});
+
 /** One thread -> {item, events}. `known` is the cursor's memory of it;
  *  `governed` is the open set the state half speaks for. */
 async function thread(api, n, known, me, governed = new Set(), reviewRequestsSince = null) {
@@ -322,7 +329,7 @@ async function thread(api, n, known, me, governed = new Set(), reviewRequestsSin
   // The same fields the state half writes, plus what only the inbox knows;
   // and the mode, when the open set governs this issue, so an inbox write
   // does not take it out from under reconcile.
-  item.data = issueData(s, { reason: n.reason, thread_id: n.id, ...(kind === 'issue' && governed.has(key) ? { mode: 'open' } : {}) });
+  item.data = issueData(s, { reason: n.reason, thread_id: n.id, ...(kind === 'issue' && governed.has(key) ? { mode: 'open' } : {}), ...awaiting(s, me) });
   if (sameLogin(author, me)) item.my_role = 'authored';
   const actors = new Set(author ? [author] : []);
   if (!since) events.push({ key: `github:opened:${item.repo}#${num}`, ts: s.created_at, kind: 'opened', actor: author, body: s.body || '', url: s.html_url, data: {} });
@@ -381,7 +388,7 @@ async function talk(api, repo, num, kind, since, actors, events) {
  *  `data` whole, so what only the inbox knew (the thread id, the reason,
  *  the mode) is carried over. Events are whatever happened since the item's
  *  last activity, under the inbox's own keys. */
-async function rethread(api, stored) {
+async function rethread(api, stored, me) {
   const m = /^(.+)#(\d+)$/.exec(stored.key);
   if (!m) return { item: stored, events: [] };
   const [, repo, num] = m;
@@ -392,8 +399,13 @@ async function rethread(api, stored) {
     if (e.status !== 404 && e.status !== 410) throw e;
     return { item: { ...base, data: { ...stored.data, state: 'gone' } }, events: [] };
   }
-  const item = { ...base, title: s.title || stored.title, url: s.html_url || stored.url, data: { ...stored.data, ...issueData(s) } };
-  const since = stored.last_activity || null;
+  // `read_through` is how far this thread has been read, which is not the
+  // same as when it last had activity: a retitle moves `updated_at` and is
+  // nobody speaking, so it must advance the watermark — or every later pass
+  // re-reads three lists — without making the item look newer than it is.
+  const { awaiting_review: _was, ...kept } = stored.data || {};
+  const item = { ...base, title: s.title || stored.title, url: s.html_url || stored.url, data: { ...kept, ...issueData(s), ...awaiting(s, me), read_through: s.updated_at || stored.data?.read_through || null } };
+  const since = [stored.last_activity, stored.data?.read_through].filter(Boolean).sort().at(-1) || null;
   const events = [];
   if (s.merged_at) events.push({ key: `github:merged:${repo}#${num}`, ts: s.merged_at, kind: 'state', actor: s.merged_by?.login || null, body: 'merged', url: s.html_url, data: { state: 'merged' } });
   else if (s.closed_at && s.state === 'closed') events.push({ key: `github:closed:${repo}#${num}:${s.closed_at}`, ts: s.closed_at, kind: 'state', actor: null, body: 'closed', url: s.html_url, data: { state: 'closed' } });
