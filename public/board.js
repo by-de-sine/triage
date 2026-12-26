@@ -1,5 +1,5 @@
 // triage — the board page (plan §18). Reads /api/themes and /healthz and
-// draws one card per theme: what state it is in and why, when you last
+// draws one band per theme: what state it is in and why, when you last
 // touched it, what is in flight there, what is waiting there, and the
 // nearest date. The list is for getting things off your plate; this is for
 // finding your place again.
@@ -46,6 +46,12 @@ let current = opened;     // the theme under the keyboard's cursor
 let board = null;
 let generation = 0;
 
+// Where a band falls on the order's own axis — the headings between them.
+const groups = {
+  touch: (t) => { const d = t.touched ? Date.now() - Date.parse(t.touched) : Infinity; return d < DAY ? 'in the last day' : d < 7 * DAY ? 'this week' : d < 30 * DAY ? 'this month' : 'not in thirty days'; },
+  clock: (t) => (!t.clock ? 'no date' : t.clock.overdue ? 'already past' : t.clock.soon ? 'inside two days' : 'later'),
+  state: (t) => t.word,
+};
 const sorters = {
   touch: () => 0,   // the server's order
   clock: (a, b) => (a.clock ? Date.parse(a.clock.at) : Infinity) - (b.clock ? Date.parse(b.clock.at) : Infinity),
@@ -82,7 +88,7 @@ function effort(e) {
   if (e.preview) line.append(link('preview', e.preview));
   if (e.url) { const a = link('task', e.url); a.title = 'the task page'; line.append(a); }
   li.append(line);
-  if (e.next) li.append(el('div', 'next', `next: ${e.next}`));
+  if (e.next) { const next = el('div', 'next'); next.append(el('span', 'k', 'next: '), e.next); li.append(next); }
   return li;
 }
 
@@ -114,28 +120,38 @@ function row(i, node) {
 function card(t) {
   const node = el('article', 'card'); node.dataset.word = t.word; node.dataset.name = t.name; node.theme = t;
   node.tabIndex = -1;
-  // The edge is the age of the oldest loose effort, not of the card: the
-  // card may have been touched yesterday in another worktree.
-  const oldest = Math.min(...t.efforts.filter((e) => e.loose?.length && e.touched).map((e) => Date.parse(e.touched)));
-  if (t.word === 'drifting' && Number.isFinite(oldest)) node.style.borderLeftWidth = `${3 + Math.min(6, Math.round((Date.now() - oldest) / DAY / 5))}px`;
-  const head = el('header');
+  // Your last touch leads the band: it is the order the board is in.
+  const rail = el('div', 'rail', t.touched ? ago(t.touched) : '30 d+');
+  rail.title = t.touched ? `your last touch: ${new Date(t.touched).toLocaleString()}` : 'nothing of yours here in thirty days';
+  // The theme as a sentence: its name, then its word.
+  const lead = el('div', 'lead');
+  const say = el('h3', 'say');
   const name = el('button', 'name', t.name); name.type = 'button'; name.title = 'every row of this theme (enter)';
   name.onclick = () => { opened = opened === t.name ? null : t.name; current = t.name; draw(); };
   const state = el('span', 'state', t.word); state.dataset.word = t.word; state.title = t.why;
-  const touched = el('span', 'touched', ago(t.touched)); touched.title = t.touched ? `your last touch: ${new Date(t.touched).toLocaleString()}` : 'nothing of yours here in thirty days';
-  head.append(name, state, touched);
-  node.append(head, el('div', 'because', t.why));
+  // The weight is the age of the oldest loose effort, not of the theme: the
+  // theme may have been touched yesterday in another worktree.
+  const oldest = Math.min(...t.efforts.filter((e) => e.loose?.length && e.touched).map((e) => Date.parse(e.touched)));
+  if (t.word === 'drifting' && Number.isFinite(oldest)) state.style.fontWeight = String(300 + Math.min(350, Math.round((Date.now() - oldest) / DAY / 30 * 350)));
+  say.append(name, ' ', state);
+  lead.append(say, el('p', 'because', t.why));
 
   const c = t.clock;
-  const clock = el('div', `clock ${c ? (c.overdue ? 'overdue' : c.soon ? 'soon' : '') : 'none'}`, c ? `${c.kind === 'starts' ? 'starts' : c.overdue ? 'was due' : 'due'} ${when(c)}` : 'no date on anything here');
+  const clock = el('p', `clock ${c ? (c.overdue ? 'overdue' : c.soon ? 'soon' : '') : 'none'}`, c ? `${c.kind === 'starts' ? 'starts' : c.overdue ? 'was due' : 'due'} ${when(c)}` : 'no date on anything here');
   if (c) clock.title = c.title;
-  node.append(clock);
+  lead.append(clock);
+
+  const parks = el('div', 'parks');
+  if (t.parked) { const b = el('button', 'primary', 'Unpark'); b.type = 'button'; b.onclick = () => unpark(node, t); parks.append(b); }
+  else for (const [label, until] of [['Park 1d', '1d'], ['Park 7d', '7d'], ['Park', null]]) { const b = el('button', null, label); b.type = 'button'; b.title = until ? `off the board for ${until}` : 'off the board until you take it back'; b.onclick = () => park(node, t, until); parks.append(b); }
+  lead.append(parks);
+  node.append(rail, lead);
 
   const sessions = t.sessions || [];
   if (t.efforts.length || sessions.length || t.finished) {
-    const part = el('div', 'part');
+    const part = el('div', 'part flight');
     const label = el('div', 'label', 'in flight');
-    if (t.finished) label.append(el('span', null, `· ${t.finished} finished or shelved`));
+    if (t.finished) label.append(el('span', null, `${t.finished} finished or shelved`));
     part.append(label);
     const ul = el('ul');
     for (const e of t.efforts) ul.append(effort(e));
@@ -145,7 +161,7 @@ function card(t) {
   }
 
   if (t.open.total || t.snoozed || t.later) {
-    const part = el('div', 'part');
+    const part = el('div', 'part waiting');
     const label = el('div', 'label', 'waiting');
     const tiers = el('span', 'tiers');
     for (const p of ['P0', 'P1', 'P2', 'P3']) if (t.open[p]) tiers.append(el('span', p, `${t.open[p]} ${p}`));
@@ -163,17 +179,12 @@ function card(t) {
       for (const i of t.top) { const li = el('li'); li.append(el('span', `word ${i.tier || 'P3'}`, i.tier || '—'), i.url ? link(i.title, i.url) : el('span', null, i.title)); li.lastChild.title = i.reason || i.title; ul.append(li); }
       part.append(ul);
     }
+    const more = t.open.total - t.top.length;
+    const b = el('button', 'more', opened === t.name ? 'Close' : more > 0 ? `All rows, ${more} more` : 'All rows'); b.type = 'button'; b.onclick = name.onclick;
+    part.append(b);
     node.append(part);
   }
 
-  const acts = el('div', 'acts');
-  const more = t.open.total - t.top.length;
-  const rest = el('span', 'rest', opened === t.name ? '' : more > 0 ? `and ${more} more` : '');
-  acts.append(rest);
-  if (t.open.total || t.snoozed || t.later) { const b = el('button', null, opened === t.name ? 'Close' : 'All rows'); b.type = 'button'; b.onclick = name.onclick; acts.append(b); }
-  if (t.parked) { const b = el('button', 'primary', 'Unpark'); b.type = 'button'; b.onclick = () => unpark(node, t); acts.append(b); }
-  else for (const [label, until] of [['Park 1d', '1d'], ['Park 7d', '7d'], ['Park', null]]) { const b = el('button', null, label); b.type = 'button'; b.title = until ? `off the board for ${until}` : 'off the board until you take it back'; b.onclick = () => park(node, t, until); acts.append(b); }
-  node.append(acts);
   if (opened === t.name) node.classList.add('open');
   return node;
 }
@@ -203,7 +214,15 @@ function draw() {
   for (const t of themes) shelves[t.word === 'parked' ? 'parked' : t.word === 'stable' ? 'stable' : 'live'].push(t);
   for (const [id, list] of Object.entries(shelves)) {
     const sec = $(`#${id}`), grid = $('.cards', sec);
-    grid.replaceChildren(...list.map(card));
+    const kids = [];
+    let last = null;
+    for (const t of list) {
+      const g = id === 'live' ? groups[Object.hasOwn(groups, sort) ? sort : 'touch'](t) : null;
+      if (g && g !== last) kids.push(el('h2', null, g));
+      last = g;
+      kids.push(card(t));
+    }
+    grid.replaceChildren(...kids);
     if (id !== 'live') sec.hidden = !list.length;
     else if (!list.length) grid.append(el('p', 'empty', q || only ? 'no theme matches' : 'nothing in flight and nothing waiting'));
   }
@@ -250,11 +269,11 @@ async function load() {
     }
     const open = b.themes.reduce((n, t) => n + t.open.total, 0), efforts = b.themes.reduce((n, t) => n + t.efforts.length, 0);
     const summary = $('#summary');
-    summary.replaceChildren(`${b.themes.length} themes · ${open} open${b.context ? ` · ${efforts} in flight` : ''}`);
+    summary.replaceChildren(`${b.themes.length} themes, ${open} open${b.context ? `, ${efforts} in flight` : ''}`);
     // What the cards cannot show, said once: no task page named, or one
     // that did not answer — a card with no efforts must not read as "none".
-    if (!b.context) summary.append(' · ', el('span', 'context-off', 'items only: no task page is configured'));
-    else if (!b.context.ok) summary.append(' · ', el('span', 'context-off bad', `efforts ${b.context.stale ? 'stale' : 'missing'}: the task page did not answer (${b.context.error})`));
+    if (!b.context) summary.append(', ', el('span', 'context-off', 'items only: no task page is configured'));
+    else if (!b.context.ok) summary.append(', ', el('span', 'context-off bad', `efforts ${b.context.stale ? 'stale' : 'missing'}: the task page did not answer (${b.context.error})`));
     $('#dot').className = `dot ${health.failing?.length || (b.context && !b.context.ok) ? 'bad' : 'ok'}`;
     const observed = $('#observed');
     observed.replaceChildren(`${health.user} · read ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
