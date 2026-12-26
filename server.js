@@ -10,7 +10,9 @@ import { GitHubApi, GitLabApi, githubToken, gitlabToken } from './lib/forge-api.
 import { Runner } from './lib/runner.js';
 import { createApp } from './lib/api.js';
 import { SlackDelivery } from './deliver/slack.js';
-import { createActor } from './lib/actions.js';
+import { createActor, createThemeActor } from './lib/actions.js';
+import { board } from './lib/themes.js';
+import { NerveApi } from './lib/nerve-api.js';
 import { Ranker } from './lib/rank.js';
 import { backfill } from './lib/backfill.js';
 import { GoogleApi, readCredentials } from './lib/google-api.js';
@@ -227,10 +229,33 @@ const runner = new Runner(store, sources, {
     crm: { api: twenty, url: twenty?.url || null, self: cfg.crm.self, agents: cfg.crm.agents, projects: cfg.crm.projects, staleMs: cfg.crm.staleMs, health: { startedAt: new Date().toISOString(), error: null } } },
   log,
 });
-const app = createApp({ store, runner, deliver, act, rank, rules, user, identity, commit: cfg.commit, tz: cfg.slack.tz, log });
+// The board (plan §18): the store cut by theme, newest touch first. What a
+// theme is comes from the sources — `theme`, else `project`, the same
+// map-built-at-boot as the ranker's `shapes` — and from the preferences
+// file's folds; the efforts in flight come from the box's task page when
+// one is named. Read when the board is asked for, never by the runner: an
+// effort is context for a card, not an item.
+const efforts = await effortsContext(cfg.efforts, log);
+const themeOf = Object.fromEntries(sources.filter((s) => s.theme || s.project).map((s) => [s.name, s.theme || s.project]));
+const themes = async (opts = {}) => board(store, { user, rank, themeOf, map: cfg.prefs?.themes || {}, context: efforts ? await efforts.efforts() : null, identity, ...opts });
+const actTheme = createThemeActor({ store, user });
+const app = createApp({ store, runner, deliver, act, actTheme, themes, rank, rules, user, identity, commit: cfg.commit, tz: cfg.slack.tz, log });
 const server = http.createServer(app);
 // The port as bound, not as asked: `TRIAGE_PORT=0` takes any free one.
 server.listen(cfg.port, cfg.host, () => { log(`listening on http://${cfg.host}:${server.address().port}`); runner.start(); });
+
+/** The board's efforts client, or null. Says which it is, like a source. */
+async function effortsContext(c, log) {
+  if (c.mode === 'off') { log('board: items only — no task page named (TRIAGE_NERVE_URL), so a card shows what is waiting and not what is in flight'); return null; }
+  if (c.mode === 'fake') {
+    const { demoNerve } = await import('./test/fake-nerve.js');
+    log('board: FAKE efforts (TRIAGE_DEMO=1) — the canned worktrees from test/; every one says (fake)');
+    return demoNerve();
+  }
+  const api = new NerveApi({ url: c.url, page: c.page });
+  log(`board: efforts from ${api.host}, read when the board is`);
+  return api;
+}
 
 async function questionsSource(c, githubConfig, log) {
   if (c.mode === 'off' || (!c.mode && !c.owner)) { log('questions: off'); return null; }

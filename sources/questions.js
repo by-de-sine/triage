@@ -10,6 +10,9 @@ export default {
   every: 60_000,
   describe: 'team questions and answers in a private GitHub Project',
   project: (item) => item.repo,
+  /** Plan §18: on the board a team's questions sit with the organization
+   *  that asks them (`owner/7` → `owner`), not on a card named for a number. */
+  theme: (item) => String(item.repo || '').split('/')[0] || null,
   time: (item) => item.kind === 'question' ? 'waiting' : 'flat',
 
   async poll({ api, cursor, me, now }) {

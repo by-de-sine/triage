@@ -6,5 +6,9 @@
   "projects": {
     "acme/*":        { "weight": 0.6, "interrupts": { "github": ["+comment_on_my_thread"] } },
     "alice/scratch": { "weight": -0.5, "interrupts": "off" }
+  },
+  "themes": {
+    "acme":  ["acme/*", "crm:Acme Corp", "efforts:widgets"],
+    "leads": ["crm:*"]
   }
 }

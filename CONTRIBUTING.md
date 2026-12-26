@@ -30,13 +30,14 @@ deliver/         slack.js (the guards and the answer on every decision), notify.
                  messages.js (the slack / discord / generic shapes), blocks.js (the app's messages and views),
                  handlers.js (the app's buttons, /triage, Home), interrupts.js (what may interrupt, four layers)
 lib/             store, runner, pipeline, rules, actions (act), lists, rank, backfill, aggregates, reports,
-                 api, config, forge-api + forge (both forges), ics, google-api, ha-api, twenty-api, util
-public/          the list page and the stats page — static, no build
+                 themes (the board) + nerve-api (its efforts), api, config, forge-api + forge (both forges),
+                 ics, google-api, ha-api, twenty-api, util
+public/          the list page, the board and the stats page — static, no build
 bin/replay.js    run the rules over one real thread, step by step, writing nothing
 bin/google-consent.js  the one browser step for the Google calendar path
 slack/           the Slack app manifest
 test/            the suite, and a fake for every source (fake-github, fake-gitlab, fake-calendar,
-                 fake-ha, fake-twenty, fake-ledger, fake-webhook)
+                 fake-ha, fake-twenty, fake-ledger, fake-webhook), and fake-nerve for the board's efforts
 docs/            the documentation and the plan
 ```
 
@@ -59,7 +60,7 @@ When a source needs something the seam does not offer, **widen the seam
 for every source** rather than naming one. That is how every optional
 member of the source contract arrived — `due` and `describeCursor` for the
 calendar, `time` for ranking, `reconcile` and `governs` for state-shaped
-sources, `settled` and `recheck` for grooming, `project` for interrupt preferences, `whoami` and `mark` for a
+sources, `settled` and `recheck` for grooming, `project` for interrupt preferences, `theme` for the board, `whoami` and `mark` for a
 second forge — each a map built at boot from the registered sources. The
 test a change has to pass: nothing in `lib/` outside an API client says the
 new thing's name.
@@ -206,6 +207,7 @@ forge and writing nothing. For the calendar, the equivalent is
 | webhook delivery — windows, guards | `slack.test.js` (the webhook section) |
 | the webhook client, shapes, mentions | `notify.test.js` |
 | acting | `actions.test.js`, `api.test.js` |
+| the board — theme names, the words, your last touch, the clock, parking, the task page | `themes.test.js` |
 | the ICS parser and recurrence | `ics.test.js` |
 | either calendar reader, the alarm, reconcile | `calendar-source.test.js` |
 | the GitHub source | `github-source.test.js` |

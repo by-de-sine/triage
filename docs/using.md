@@ -4,6 +4,9 @@ The page (`/`), `GET /api/lists`, `/triage` and the Slack Home tab all show
 the same order, from `lib/lists.js`, so they cannot disagree about what is
 first.
 
+For the same items grouped by theme and ordered by your last touch, see
+[the board](board.md).
+
 ## The list
 
 One ordered list of everything open — every tier, in [rank](ranking.md)

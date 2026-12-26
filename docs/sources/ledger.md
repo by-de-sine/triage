@@ -58,6 +58,10 @@ verdict.
 
 **Nothing in the ledger interrupts.** Every row is placed in the list.
 
+On [the board](../board.md) a handoff sits on its project's card
+(`<project>--<worktree>`); a queue row names no project and is on the
+`unsorted` card.
+
 ## Done
 
 Local only. An `[ack]` row's button is Done; a `[confirm]` row's buttons

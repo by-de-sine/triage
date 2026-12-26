@@ -47,7 +47,9 @@ file, not the process:
   the event's body cut at 600 characters, because the endpoint is yours
   to render. That is private work, so it goes only to the endpoint you
   named, over https unless the endpoint is loopback, and never follows a
-  redirect. Nothing from your `.env` is ever in it. Logs name a feed's
+  redirect. Nothing from your `.env` is ever in it. The board's task page
+  (`TRIAGE_NERVE_URL`) is the reverse: one GET that sends nothing, held to
+  the same rule, because what comes back is your work in progress. Logs name a feed's
   host, never its URL, and never a token.
 - **Two dependencies**, both from Slack, both loaded only under
   `TRIAGE_SLACK=app`; the tests and the demo run with no `node_modules`.
