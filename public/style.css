@@ -356,7 +356,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 22px 28px 40px; display: grid
 .effort { display: grid; gap: 1px; min-width: 0; }
 .effort .line { display: flex; gap: 2px 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
 /* A worktree is a name you type, so it is set as one. */
-.effort .line b { font: 600 13px var(--mono); color: var(--ink); }
+.effort .line b { font: 600 13px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
 .effort .flag.loose { color: var(--copper-2); font-weight: 600; }
 .effort .flag.agent { color: var(--ink-3); }
 .effort .flag.agent::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 5px; vertical-align: 1px; }
