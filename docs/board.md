@@ -6,7 +6,7 @@ waiting on me" — the oldest wait first, flat. The board answers the other
 question a person with a dozen fronts open has: "where was I, and what
 state is each one in".
 
-![The board: one card per theme, each with its state word, the efforts in flight, what is waiting, and the nearest date](images/board.png)
+![The board: one band per theme, each a sentence of its name and its state word, with your last touch, the efforts in flight, what is waiting, and the nearest date](images/board.png)
 
 `GET /api/themes` is the board for a program; `/api/themes/<name>` is one
 card with every row of its theme ([API](api.md#the-board)).
@@ -40,9 +40,15 @@ CRM it is built for, a calendar, the worktrees cut from it.
 
 ## A card
 
+A card is one band across the page, and every band has the same columns,
+so any one of them can be read down the board. Headings between the bands
+say where they fall in the order: by touch, *in the last day* down to *not
+in thirty days*; by the clock, *already past* down to *no date*; by state,
+the word.
+
 | Part | What it says |
 |---|---|
-| **the word** | the theme's state, from the rules below; its sentence is beneath it |
+| **the word** | the theme's state, from the rules below, set after its name in the word's colour; its sentence is beneath it |
 | **last touch** | the latest thing *you* did there in the last thirty days: an action in triage, an event at the far end whose actor is you, a commit in one of its worktrees, an agent of yours working. Somebody else's reply is not a touch, and neither is an idle agent in a tab you left open |
 | **the clock** | the nearest date among its open items — a meeting's start, a task's due date, a ledger nudge — red inside two days or once past. No date is said as "no date on anything here" |
 | **in flight** | the efforts from the [task page](#efforts), newest first: the worktree, its state, what is loose (`uncommitted`, `unpushed`, `quiet`), its agents, the pull request, the preview, and the handoff's next line. Finished and shelved efforts are a count |
@@ -61,7 +67,7 @@ stored and nothing is an opinion; the sentence says which rule fired.
 | **running** | an agent is working |
 | **in motion** | you touched it in the last 48 hours |
 | **waiting on others** | a pull request is open and nothing is asked of you |
-| **drifting** | an effort has work only this box holds, or has gone quiet — each named with its own age. The card's edge thickens as it ages |
+| **drifting** | an effort has work only this box holds, or has gone quiet — each named with its own age. The word grows heavier as it ages |
 | **idle** | something is open, snoozed or sitting in a tab, and nothing above is true |
 | **stable** | nothing open, nothing uncommitted |
 
