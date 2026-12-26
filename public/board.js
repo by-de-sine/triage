@@ -61,8 +61,11 @@ async function act(node, path, body, done) {
     toast(done(answer), /^not marked/.test(answer.marked || ''));
     await load();
   } catch (e) {
-    node.classList.remove('busy');
     toast(`${body.action} failed: ${e.message}`, true);
+  } finally {
+    // A refresh that fails leaves this card on the page; it must not stay
+    // dimmed. One that succeeds has replaced it, and this touches nothing.
+    node.classList.remove('busy');
   }
 }
 const park = (node, t, until) => act(node, `/api/themes/${encodeURIComponent(t.name)}/act`, { action: 'park', until }, (a) => `${t.name}: parked${a.until ? ` until ${new Date(a.until).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}`);
@@ -111,7 +114,10 @@ function row(i, node) {
 function card(t) {
   const node = el('article', 'card'); node.dataset.word = t.word; node.dataset.name = t.name; node.theme = t;
   node.tabIndex = -1;
-  if (t.word === 'drifting' && t.touched) node.style.borderLeftWidth = `${3 + Math.min(6, Math.round((Date.now() - Date.parse(t.touched)) / DAY / 5))}px`;
+  // The edge is the age of the oldest loose effort, not of the card: the
+  // card may have been touched yesterday in another worktree.
+  const oldest = Math.min(...t.efforts.filter((e) => e.loose?.length && e.touched).map((e) => Date.parse(e.touched)));
+  if (t.word === 'drifting' && Number.isFinite(oldest)) node.style.borderLeftWidth = `${3 + Math.min(6, Math.round((Date.now() - oldest) / DAY / 5))}px`;
   const head = el('header');
   const name = el('button', 'name', t.name); name.type = 'button'; name.title = 'every row of this theme (enter)';
   name.onclick = () => { opened = opened === t.name ? null : t.name; current = t.name; draw(); };
@@ -192,7 +198,7 @@ function draw() {
   if (!board) return;
   const q = $('#q').value.trim().toLowerCase();
   let themes = board.themes.filter((t) => (!q || t.name.toLowerCase().includes(q)) && (!only || t.word === only));
-  if (sorters[sort] && sort !== 'touch') themes = [...themes].sort(sorters[sort]);
+  if (Object.hasOwn(sorters, sort) && sort !== 'touch') themes = [...themes].sort(sorters[sort]);
   const shelves = { live: [], parked: [], stable: [] };
   for (const t of themes) shelves[t.word === 'parked' ? 'parked' : t.word === 'stable' ? 'stable' : 'live'].push(t);
   for (const [id, list] of Object.entries(shelves)) {
@@ -227,6 +233,9 @@ async function load() {
     if (gen !== generation) return;
     if (b.error) throw new Error(b.error);
     board = b;
+    // A link to a theme that has left the board opens nothing — and must
+    // not hold the page still as an open card does.
+    if (opened && !b.themes.some((t) => t.name === opened)) opened = null;
     const glance = $('#glance');
     glance.replaceChildren();
     for (const w of STATE_ORDER) {
@@ -258,7 +267,8 @@ async function load() {
   }
 }
 
-$('#sort').value = sorters[sort] ? sort : (sort = 'touch');
+// Own properties only: `?order=__proto__` is not an order.
+$('#sort').value = Object.hasOwn(sorters, sort) ? sort : (sort = 'touch');
 $('#sort').onchange = (e) => { sort = e.target.value; pref('triage.board.order', sort); draw(); };
 $('#q').oninput = draw;
 $('#clear').onclick = () => { $('#q').value = ''; only = null; load(); };

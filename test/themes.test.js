@@ -120,6 +120,13 @@ test('an idle agent left in a tab is not a touch; a finished effort dates its ca
   assert.deepEqual(site.efforts.map((e) => e.name), ['pricing-copy']);
   assert.equal(site.finished, 1, 'the merged one waiting to be put away');
   assert.equal(site.touched, ago(24 * 6), 'and it is the last thing you did there');
+  // An effort last worked on outside the window keeps its own age and
+  // does not date the card, exactly as an old action does not.
+  const old = nerveState({ now: () => NOW });
+  old.projects[1].tasks[0].last_commit = ago(24 * 45); old.projects[1].tasks[0].handoff.updated = ago(24 * 45).slice(0, 10);
+  old.projects[1].tasks[1].last_commit = ago(24 * 45);
+  const stale = card(view(store, { context: { ok: true, ...effortsOf(old) } }), 'site');
+  assert.deepEqual([stale.touched, stale.efforts[0].touched, stale.word, stale.finished], [null, ago(24 * 45), 'drifting', 1]);
   const widgets = card(b, 'widgets');
   assert.deepEqual(widgets.efforts.map((e) => [e.name, e.state, e.pr?.number ?? null, e.preview]), [['export-limit', 'active', null, null], ['stream-502', 'review', 41, 'http://widgets-stream-502.example.test']]);
   assert.equal(widgets.finished, 1, 'shelved: counted, never drawn, never a touch');
@@ -215,6 +222,15 @@ test('a task page that does not answer leaves the board drawn from the store, sa
   assert.equal(view(store).context, null, 'none configured is not the same as one that failed');
   const never = await new NerveApi({ url: 'http://x', fetch: async () => ({ ok: false, status: 502 }) }).efforts();
   assert.deepEqual([never.ok, never.error, never.efforts], [false, 'HTTP 502', []]);
+  // Sessions alone are context too: kept, and marked stale.
+  let agentsUp = true;
+  const only = new NerveApi({ url: 'http://x', cacheMs: 0, fetch: async () => { if (!agentsUp) throw new Error('down'); return { ok: true, json: async () => ({ agents: [{ status: 'idle', where: { project: 'p', slug: null } }] }) }; } });
+  await only.efforts(); agentsUp = false;
+  const kept = await only.efforts();
+  assert.deepEqual([kept.ok, kept.stale, kept.agents.length], [false, true, 1]);
+  // Only web addresses become links.
+  const odd = effortsOf({ projects: [{ name: 'p', tasks: [{ slug: 's', pr: { number: 1, url: 'javascript:alert(1)' }, stack: { up: true, url: 'data:text/html,x' } }, { slug: 'ok', pr: { url: 'https://example.test/pull/2' }, stack: { up: true, url: 'http://127.0.0.1:4000' } }] }] }).efforts;
+  assert.deepEqual(odd.map((e) => [e.pr.url, e.preview]), [[null, null], ['https://example.test/pull/2', 'http://127.0.0.1:4000']]);
   // Another program's document may be missing anything.
   assert.deepEqual(effortsOf({}), { at: null, efforts: [], agents: [] });
   assert.deepEqual(effortsOf({ projects: [{ name: 'p', tasks: [{ slug: 's' }] }] }).efforts[0], { project: 'p', name: 's', state: 'active', loose: [], shelved: false, word: null, flags: [], url: null, preview: null, pr: null, next: null, handoff: null, touched: null, agents: [] });
@@ -272,6 +288,7 @@ test('configuration: themes in the preferences file are refused when malformed; 
   assert.deepEqual(cfg({ TRIAGE_NERVE_URL: 'off' }).efforts.mode, 'off');
   assert.deepEqual(cfg({ TRIAGE_NERVE_URL: 'http://127.0.0.1:3200/', TRIAGE_NERVE_PAGE: 'https://tasks.example.test/' }).efforts, { mode: 'on', url: 'http://127.0.0.1:3200', page: 'https://tasks.example.test' });
   assert.throws(() => cfg({ TRIAGE_NERVE_URL: 'nerve' }), /TRIAGE_NERVE_URL is not a URL/);
+  assert.throws(() => cfg({ TRIAGE_NERVE_URL: 'http://127.0.0.1:3200', TRIAGE_NERVE_PAGE: 'javascript:alert(1)' }), /TRIAGE_NERVE_PAGE must be an http or https address/);
   assert.throws(() => cfg({ TRIAGE_NERVE_URL: 'file:///etc/passwd' }), /must be https/);
   assert.throws(() => cfg({ TRIAGE_NERVE_URL: 'http://tasks.example.test' }), /must be https for tasks\.example\.test/);
   assert.equal(cfg({ TRIAGE_NERVE_URL: 'https://tasks.example.test' }).efforts.mode, 'on');
