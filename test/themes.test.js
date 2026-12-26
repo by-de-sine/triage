@@ -127,6 +127,10 @@ test('an idle agent left in a tab is not a touch; a finished effort dates its ca
   old.projects[1].tasks[1].last_commit = ago(24 * 45);
   const stale = card(view(store, { context: { ok: true, ...effortsOf(old) } }), 'site');
   assert.deepEqual([stale.touched, stale.efforts[0].touched, stale.word, stale.finished], [null, ago(24 * 45), 'drifting', 1]);
+  // The count of finished efforts does not depend on the order they came in.
+  const pair = [{ project: 'p', name: 'shelved', state: 'finished', loose: [], shelved: true, touched: ago(24 * 45), agents: [] }, { project: 'p', name: 'merged', state: 'finished', loose: [], shelved: false, touched: ago(24), agents: [] }];
+  for (const efforts of [pair, [...pair].reverse()]) assert.equal(card(view(store, { context: { ok: true, efforts, agents: [] } }), 'p').finished, 2);
+  assert.equal(card(view(store, { context: { ok: true, efforts: [pair[0]], agents: [] } }), 'p'), undefined, 'old finished work alone makes no card');
   const widgets = card(b, 'widgets');
   assert.deepEqual(widgets.efforts.map((e) => [e.name, e.state, e.pr?.number ?? null, e.preview]), [['export-limit', 'active', null, null], ['stream-502', 'review', 41, 'http://widgets-stream-502.example.test']]);
   assert.equal(widgets.finished, 1, 'shelved: counted, never drawn, never a touch');
