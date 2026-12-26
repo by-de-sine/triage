@@ -68,6 +68,7 @@ What triage holds, and what it does with it, is in
 ## Documentation
 
 - [Using the list](docs/using.md) — the page, acting on items, reports
+- [The board](docs/board.md) — the same items by theme: where you were, and what state each front is in
 - [Interrupts](docs/interrupts.md) — what reaches Slack, and making it yours
 - [Ranking](docs/ranking.md) — tiers and the order
 - [Configuration](docs/configuration.md) · [HTTP API](docs/api.md) · [Deploying](docs/deploy.md)

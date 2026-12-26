@@ -147,6 +147,11 @@ export default {
   // layers then have to be configured against. Layers 1 and 2 still apply
   // to it; nothing in delivery treats its absence as a special case.
 
+  /** Plan §18: the board's theme. A handoff is named for its project
+   *  (`<project>--<worktree>`), so it sits on that project's card; a queue
+   *  row names none, and says so by returning nothing. */
+  theme: (item) => /^handoff:(.+?)--/.exec(item.key || '')?.[1] || null,
+
   /** Cursor: { rows: { [key]: { hash, since } }, read_at, count }. `since` is
    *  when the row was last seen to change — the file has no timestamps of
    *  its own — and is the item's last_activity unless its nudge has passed. */

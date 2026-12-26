@@ -50,7 +50,8 @@ fact about what you did, not a judgement about what you should do.
 | `recheck(ctx)` | | the far end's present word on `ctx.items`, the open items the runner picked, as batches like a poll's ([grooming](grooming.md#recheck)) |
 | `describeCursor(state)` | | how the cursor is shown in `/api/sources` (never a secret) |
 | `time(item, { rules })` | | which time curve ranks this item (`waiting`, `fading`, `spike`, `flat`) — decided from the rules that fired |
-| `project(item)` | | which project the item belongs to, for [interrupt preferences](interrupts.md#making-it-yours) |
+| `project(item)` | | which project the item belongs to, for [interrupt preferences](interrupts.md#making-it-yours) and, unless `theme` says otherwise, [the board](board.md#themes) |
+| `theme(item)` | | which theme the item sits under on the board, when that is not its project: a ledger handoff's project, a team question's organization |
 | `whoami(ctx)` | | who you are on this source, resolved at boot — or, when the far end was down then, before the first poll that gets an answer — so `me` in a rule is right per source |
 | `mark(item, ctx)` | | what Done does at the far end. A source without one is read-only there |
 
@@ -133,6 +134,17 @@ See [interrupts](interrupts.md).
 the Home tab menu, the page and `POST /api/items/:id/act`. Done also calls
 the source's `mark` where it has one. See [using the list](using.md).
 
+## The board
+
+`lib/themes.js` is a second read of the same store, not a fifth seam: the
+items cut by theme, each card's word derived by rules and its order by
+your last touch ([the board](board.md)). What a theme is comes from the
+sources — the `theme`-else-`project` map built at boot — and the
+preferences file. The efforts beside the items come from
+`lib/nerve-api.js`, read on request and never stored: context for a card,
+not a source. The one thing written is a park, through
+`lib/actions.js`, as a fact about what you did.
+
 ## Store
 
 SQLite in WAL mode, at `TRIAGE_DB` (default
@@ -144,6 +156,7 @@ SQLite in WAL mode, at `TRIAGE_DB` (default
 | `events` | append-only, unique by key |
 | `decisions` | every verdict: rule, tier, reason, the whole `matches` set, `event_ids`, what delivery did, and `by` (`rule`, or `wake`) |
 | `actions` | everything done to an item, by whom — you, `system` (a wake, an expiry) or `source:<name>` (resolved there) |
+| `theme_actions` | what you said about a whole theme on the board: `park` (with an optional `until`) and `unpark`. The latest row per theme holds |
 | `deliveries` | which message carries which item: `sent`, `held`, `dropped`; `message_ts` is Slack's id (null from a webhook, which returns none); `thread_ts` marks a follow-up replied into the item's DM |
 | `cursors`, `source_runs` | per-source cursor and read health |
 

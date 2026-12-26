@@ -1860,6 +1860,83 @@ gone).
 - *GitLab's `recheck`.* It shares `settled`; its poll already re-reads the
   merge requests that are yours on every change, so the gap is smaller.
 
+## 18. The board: the same store, by theme (2026-12-26)
+
+*Shipped; `docs/board.md` describes it. This section is why.*
+
+**What was asked.** The list is the quick in-and-out, and it stays. But it
+is not where the owner goes to find their place: a dozen themed efforts
+are in flight at once, some stable, some mid-change, some a tab left open
+on a cutover that was never finished — sometimes on purpose, usually not.
+The list cannot say which is which, for two reasons that are its design:
+it is **flat**, and it is **oldest wait first**. When jumping between
+fronts the order wanted is the reverse — the newest thing touched is the
+likeliest one to return to — and the unit is the theme, not the row. On
+that day the list held 249 open rows, 176 of them older than a month.
+
+**The decision: a second read, not a second app.** Triage holds the demand
+side — what is waiting, from every source. The supply side — which
+worktrees exist, where each is in its life, what is uncommitted or
+unpushed, which agent sits in it — is already joined by the task page of
+the box this runs on. The board is those two side by side under one name,
+as one page here. Three things it deliberately is not:
+
+1. **Not a fifth seam.** `lib/themes.js` reads the store as `lib/lists.js`
+   and `lib/reports.js` do. What a theme is comes from the sources through
+   a map built at boot — `theme`, a new optional member, else `project`
+   (§14.3) — so nothing in `lib/` learns a source's name.
+2. **Not a source.** The efforts are read from the task page when the
+   board is asked for and are never stored. An effort is not an item: it
+   has no verdict, no tier, no rank, and can never interrupt. Making a
+   drifting worktree an item was considered and refused for now — it
+   would add rows to a list whose problem is rows. `lib/nerve-api.js` is
+   an API client for one far end, as `lib/twenty-api.js` is, and is as
+   box-specific as the ledger (§16.4): off unless named.
+3. **Not a mind (§13).** A card's word — needs you, parked, running, in
+   motion, waiting on others, drifting, idle, stable — is a rule, first
+   that fits, with its sentence on the card. The order is a timestamp.
+
+**The one write.** Parking a theme is something the owner *did*, so it is
+stored, in its own append-only table and through `lib/actions.js`. It is
+kept apart from `act()` because that door is an item's: a park changes no
+item's state, re-ranks nothing and delivers nothing. It only stops a theme
+set down on purpose from reading as one forgotten — and it yields to a P0,
+because a park is not a mute.
+
+**"Touched" means by you.** The latest of: an action of the owner's, an
+event at the far end whose actor is them (the identity map, as the
+reports use it), a commit, an agent of theirs working. Not somebody
+else's reply — that is demand, and it is already the tier — and not an
+idle agent's status line, which refreshes every minute for as long as a
+tab is open and would make every abandoned tab look current.
+
+**Deviations from the sketch that was agreed, worth keeping.**
+
+- `parked` is tried right after the P0 rule rather than after `waiting on
+  others`: parking a theme that holds a P1 would otherwise change nothing
+  on the card.
+- An eighth word appeared: `idle` — something is open or sitting in a tab,
+  nothing pressing, nothing moving. Without it such a theme read `stable`,
+  which is the one word that must mean "nothing here".
+- A card opens in place to its own rows rather than linking to the list
+  filtered by theme: a theme is computed from the sources and the
+  preferences at read time, and the list's filters are SQL.
+
+**Not decided here — the owner's calls.**
+
+- **(a) Queue rows have no theme.** A ledger row names no project, so most
+  of the ledger is one `unsorted` card. A tag in the ask grammar
+  (`[theme: x]`), or a column, would sort them; guessing from the text
+  would not be explainable. *Default: unsorted, said plainly.*
+- **(b) `group=theme` and `?theme=` on the list**, and the Slack Home tab
+  showing the first cards. *Default: not built; the board is its own page
+  until it has earned a place elsewhere.*
+- **(c) Whether P1 should mean `needs you`.** It does today, which makes
+  that the commonest word. *Default: as built, until a week of use says
+  otherwise.*
+- **(d) Parking one effort rather than a whole theme.** *Default: no; the
+  task page already pins a task.*
+
 ## Team questions in an organization Project
 
 A quiz and its response each occupy a draft item in one GitHub Project. The source polls the Project because GitHub does not notify a user about a draft assignment or mention. The action path accepts a completed form, rechecks its assignment and revision, then creates the response under the recipient's GitHub identity. The source acknowledges the submission before Triage marks the local question handled. The sender's next poll can interrupt on the new response. See [team questions](sources/team-questions.md) for setup and the two-account acceptance test.

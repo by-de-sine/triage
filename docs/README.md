@@ -5,6 +5,7 @@ Start with the [README](../README.md) for what triage is and how to run it.
 **Using it**
 
 - [Using the list](using.md) — the page, acting on items, the reports
+- [The board](board.md) — the same items by theme, newest touch first; parking; the efforts in flight
 - [Interrupts](interrupts.md) — what reaches Slack, the webhook shapes, the Slack app, and making it yours
 - [Ranking](ranking.md) — tiers, the three terms, the backfill
 - [Grooming](grooming.md) — how items leave on their own, and the alarm for a source nobody is reading

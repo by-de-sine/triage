@@ -41,6 +41,12 @@ its canned world from `test/`. Variables are on each source's page:
 
 With no source configured at all, the process says so and exits.
 
+## The board
+
+`TRIAGE_NERVE_URL` and `TRIAGE_NERVE_PAGE` — the task page whose worktrees
+the board draws beside the items; see [the board](board.md#efforts). Which
+projects are one theme is the preferences file's `themes` block.
+
 ## Delivery and interrupts
 
 `TRIAGE_SLACK`, `TRIAGE_WEBHOOK_URL`, `TRIAGE_NOTIFY`, `TRIAGE_MENTION`,
@@ -60,7 +66,8 @@ With no source configured at all, the process says so and exits.
 ## The preferences file
 
 `TRIAGE_PREFS` (default `preferences.json` beside the `.env`) says what
-interrupts you globally and per project, and what each project is worth.
+interrupts you globally and per project, what each project is worth, and
+which projects are one [theme on the board](board.md#themes).
 See [making it yours](interrupts.md#making-it-yours) and
 [`preferences.example.json`](../preferences.example.json). It is
 gitignored, as are `google-oauth.json` and `google-token.json`, because in

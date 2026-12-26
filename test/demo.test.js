@@ -105,6 +105,14 @@ test('TRIAGE_DEMO=1 boots server.js on every fake: items from every source, noth
   const p0 = decisions.filter((d) => d.tier === 'P0');
   assert.ok(p0.length > 0, 'the demo has P0s to show');
   for (const d of p0) assert.match(d.note, /^not delivered: .* off/, `${d.rule}: ${d.note}`);
+  // The board (plan §18) is drawn from the same items, beside the canned
+  // task page: the fakes' repositories and its worktrees meet by name.
+  const themes = await get('/api/themes');
+  assert.equal(themes.context.ok, true);
+  assert.match(log, /board: FAKE efforts/);
+  const widgets = themes.themes.find((c) => c.name === 'widgets');
+  assert.ok(widgets.open.total > 0 && widgets.efforts.length === 2, 'items from the fake forge and efforts from the fake task page on one card');
+  assert.equal(themes.themes.reduce((n, c) => n + c.open.total, 0), items.filter((i) => i.state === 'open').length, 'every open item is on exactly one card');
   assert.match(log, /DEMO \(TRIAGE_DEMO=1\)/);
   const ledgerFile = /ledger: FAKE .* at (\S+OPEN_LOOPS\.md)/.exec(log)?.[1];
   assert.ok(ledgerFile && existsSync(ledgerFile));

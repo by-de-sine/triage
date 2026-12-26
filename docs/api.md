@@ -14,6 +14,17 @@ from another host is refused on writes; `curl` sends none.
 | `GET /api/lists` | `?limit=&group=source\|repo\|tier\|kind\|owner&tier=&repo=&source=&owner=&q=` — `queue` (everything open), then `snoozed` and `later`, each row with its reason, rank and the sentence for the term that placed it. Filters are echoed as `filter`; `counts` stays the whole queue's by tier |
 | `GET /api/aggregates` | `?state=open\|snoozed\|later\|done\|muted\|all` — the queue as counts, for a program: `total`; `by` source, repo, rule (strongest per item), `matches` (every rule that fired), tier, kind and age band; `share`, how much of the list is one repo, source or kind; and `rank` statistics with a ten-bucket histogram |
 
+## The board
+
+| | |
+|---|---|
+| `GET /board` | the board page (`public/board.html`, no build) |
+| `GET /api/themes` | one card per theme, newest touch first: `name`, `word` and `why`, `touched`, `parked`, `clock`, `open` by tier, `snoozed`, `later`, the `top` three rows, `efforts` with `finished` as a count, `agents` by status. `counts` is themes per word; `context` says whether the task page answered, or is null when none is configured |
+| `GET /api/themes/:name` | one card, with `items`: every `open`, `snoozed` and `later` row of the theme |
+| `POST /api/themes/:name/act` | `{action: park\|unpark, until?, by?}`. `until` is an ISO time or `1d` / `7d`; without it the park has no date. A theme that is not on the board cannot be parked |
+
+What each part means is on [the board](board.md).
+
 ## Verdicts and delivery
 
 | | |
@@ -40,5 +51,5 @@ from another host is refused on writes; `curl` sends none.
 | `GET /api/reports/:name` | `?since=&until=&bucket=hour\|day\|week&by=&source=` — one report over a window, bucketed in `TRIAGE_TZ`; thirty days by the day by default |
 
 What each report means is on [using the list](using.md#reports). Nothing
-in this API writes a judgement: the only writes are actions, a poll, and
-the backfill.
+in this API writes a judgement: the only writes are actions — on an item,
+or parking a theme — a poll, and the backfill.

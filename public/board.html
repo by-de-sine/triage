@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>triage · board</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='6' fill='%23B4541F'/%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23068F88' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script>
+  // Theme before first paint, so a dark reader never sees paper flash.
+  try { const q = new URLSearchParams(location.search).get('theme'); const t = q || localStorage.getItem('triage.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
+</head>
+<body class="board">
+<header class="mast">
+  <h1 class="brand">
+    <a class="wordmark" href="/" title="triage">triage</a>
+  </h1>
+  <nav class="nav" aria-label="pages"><a href="/">list</a><a href="/board" aria-current="page">board</a><a href="/stats">stats</a></nav>
+  <div class="glance" id="glance" aria-label="themes by state"></div>
+  <div class="pulse" id="pulse"><span class="dot" id="dot"></span><span id="observed">loading…</span></div>
+  <button class="theme" id="theme" title="theme (t)" aria-label="toggle theme">◐</button>
+</header>
+
+<main id="main">
+  <!-- Plan §18: the same store as the list, cut by theme. The list is "what
+       is waiting on me", oldest wait first; this is "where was I", newest
+       touch first. Every word on a card is a rule's, and says why on hover. -->
+  <div class="controls">
+    <label for="sort">order</label>
+    <select id="sort">
+      <option value="touch">your last touch — newest first</option>
+      <option value="clock">the clock — nearest date first</option>
+      <option value="state">state — what needs you first</option>
+    </select>
+    <span class="muted" id="summary"></span>
+    <span class="find">
+      <input id="q" type="search" placeholder="find a theme (/)" aria-label="find a theme by name" autocomplete="off" spellcheck="false">
+      <button id="clear" class="clear" type="button" title="show everything (esc)">show all</button>
+    </span>
+  </div>
+  <section class="shelf" id="live" aria-label="themes"><div class="cards" id="cards"></div></section>
+  <section class="shelf" id="parked" hidden><h2>parked <span class="muted">set down on purpose — back when you say, or on their date</span></h2><div class="cards"></div></section>
+  <section class="shelf" id="stable" hidden><h2>stable <span class="muted">nothing open, nothing uncommitted — touched in the last thirty days</span></h2><div class="cards"></div></section>
+</main>
+
+<footer class="foot">
+  <span>one card per theme, newest touch first — the same items as <a href="/">the list</a>. <a href="/api/themes">themes</a> · <a href="/api/sources">sources</a> · <a href="/healthz">healthz</a></span>
+  <span class="keys"><kbd>j</kbd><kbd>k</kbd> move · <kbd>↵</kbd> open a card · <kbd>p</kbd> park / unpark · <kbd>o</kbd> order · <kbd>/</kbd> find · <kbd>esc</kbd> clear · <kbd>r</kbd> refresh · <kbd>t</kbd> theme</span>
+</footer>
+<script src="/board.js" type="module"></script>
+</body>
+</html>
