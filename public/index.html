@@ -20,7 +20,10 @@
   </h1>
   <nav class="nav" aria-label="pages"><a href="/" aria-current="page">list</a><a href="/board">board</a><a href="/stats">stats</a></nav>
   <div class="glance" id="glance" aria-label="at a glance"></div>
-  <div class="pulse" id="pulse"><span class="dot" id="dot"></span><span id="observed">loading…</span></div>
+  <details class="pulse" id="pulse">
+    <summary title="who this is, and when each source last read"><span class="dot" id="dot"></span><span id="observed">loading…</span></summary>
+    <div class="reads" id="reads"></div>
+  </details>
   <button class="theme" id="theme" title="theme (t)" aria-label="toggle theme">◐</button>
 </header>
 
@@ -48,8 +51,8 @@
 </main>
 
 <footer class="foot">
-  <span>one list, in rank order — the page shows everything, and acting happens here. <a href="/api/rank">rank</a> · <a href="/api/decisions?limit=50">decisions</a> · <a href="/api/sources">sources</a> · <a href="/healthz">healthz</a></span>
-  <span class="keys"><kbd>j</kbd><kbd>k</kbd> move · <kbd>d</kbd> done · <kbd>s</kbd><kbd>S</kbd> snooze 1h/1d · <kbd>l</kbd> later · <kbd>m</kbd> mute · <kbd>↵</kbd> the solid action · <kbd>/</kbd> find · <kbd>esc</kbd> clear · <kbd>r</kbd> refresh · <kbd>t</kbd> theme · <kbd>g</kbd> group</span>
+  <span>one list, in rank order — the page shows everything, and acting happens here. <a href="/api/rank">rank</a>, <a href="/api/decisions?limit=50">decisions</a>, <a href="/api/sources">sources</a>, <a href="/healthz">healthz</a></span>
+  <span class="keys"><span><kbd>j</kbd> <kbd>k</kbd> move,</span> <span><kbd>d</kbd> done,</span> <span><kbd>s</kbd> <kbd>S</kbd> snooze 1h/1d,</span> <span><kbd>l</kbd> later,</span> <span><kbd>m</kbd> mute,</span> <span><kbd>↵</kbd> the primary action,</span> <span><kbd>/</kbd> find,</span> <span><kbd>esc</kbd> clear,</span> <span><kbd>r</kbd> refresh,</span> <span><kbd>t</kbd> theme,</span> <span><kbd>g</kbd> group</span></span>
 </footer>
 <script src="/app.js" type="module"></script>
 </body>

@@ -119,13 +119,14 @@ function row(i) {
     t.onclick = () => { const open = what.querySelector('.detail'); if (open) { open.remove(); t.setAttribute('aria-expanded', 'false'); } else { what.append(el('div', 'detail', t.title)); t.setAttribute('aria-expanded', 'true'); } };
     why.append(t);
   }
-  // A nudged ledger row has said how long it has waited in its sentence;
-  // its date is the hover on the owner tag. Everything else shows its age.
-  if (!(i.kind === 'todo' && i.nudge)) why.append(el('span', 'age', ago(i.last_activity)));
   if (i.state === 'snoozed' && i.state_until) why.append(el('span', `wake${Date.parse(i.state_until) <= Date.now() ? ' due' : ''}`, `wakes ${at(i.state_until)}`));
-  if (i.state === 'later') why.append(el('span', 'age', 'later'));
   what.append(title, why);
-  li.append(what);
+  // The age has a column of its own, so the eye can run down it. A nudged
+  // ledger row has said how long it has waited in its sentence; its date is
+  // the hover on the owner tag. Everything else shows its age.
+  const rail = el('div', 'rail', [i.kind === 'todo' && i.nudge ? '' : ago(i.last_activity), i.state === 'later' ? 'later' : ''].filter(Boolean).join(', '));
+  if (i.last_activity) rail.title = `last activity: ${new Date(i.last_activity).toLocaleString()}`;
+  li.append(what, rail);
   const acts = el('div', 'acts');
   // One dominant action per row, and the rest quiet — every one still one
   // press, none behind a hover or an overflow. Join for a meeting, Open for
@@ -219,7 +220,7 @@ async function load() {
       const sec = el('section', 'group');
       sec.dataset.group = g.key;
       const h = el('h2', null, g.label);
-      const blurb = BLURB[g.key] || (g.group_of ? `${g.group_of} · ${g.items.length}${g.more ? '+' : ''}` : '');
+      const blurb = BLURB[g.key] || (g.group_of ? `${g.group_of}, ${g.items.length}${g.more ? '+' : ''}` : '');
       if (blurb) h.append(' ', el('span', 'muted', blurb));
       const ol = el('ol', 'rows');
       ol.replaceChildren(...g.items.map(row));
@@ -243,7 +244,7 @@ async function load() {
     // the tiles are the open items by tier, and these are the same items
     // by state, so nothing here can say 128 while the tiles say 125.
     // Under a filter the counts are of what matches, and say so.
-    $('#ranked').textContent = `${totals.queue} open · ${totals.snoozed} snoozed · ${totals.later} later${Object.keys(n0).length ? ' · matching' : ''}`;
+    $('#ranked').textContent = `${totals.queue} open, ${totals.snoozed} snoozed, ${totals.later} later${Object.keys(n0).length ? ', matching' : ''}`;
     // The filters in force, each with its own way out. The tier's is its
     // tile; the rest are chips beside the find box.
     const chips = $('#narrow');
@@ -276,27 +277,37 @@ async function load() {
     // The Slack tile leads to the statements that decide what interrupts
     // (plan §14.6) — the thing it is a badge for.
     const s = health.slack || {};
-    const st = el('a', `tile slack${s.enabled ? '' : ' off'}`, s.enabled ? (s.socket_mode ? 'slack · buttons live' : 'slack · DMs only') : 'slack · not configured');
+    const st = el('a', `tile slack${s.enabled ? '' : ' off'}`, s.enabled ? (s.socket_mode ? 'slack: buttons live' : 'slack: DMs only') : 'slack: not configured');
     st.href = '/api/interrupts';
     st.title = [s.quiet ? `quiet ${s.quiet}; interrupts only — the rest is this list` : '', 'what interrupts, and which statement says so'].filter(Boolean).join(' · ');
     glance.append(st);
     $('#dot').className = `dot ${health.failing?.length ? 'bad' : 'ok'}`;
-    const observed = $('#observed');
-    observed.replaceChildren(`${health.user} · ${totals.queue} open · ${health.decisions} verdicts`);
-    if (health.failing?.length) { const a = el('a', 'failing', `${health.failing.join(', ')} failing`); a.href = '/api/sources'; a.title = 'the sources, their cursors and what went wrong'; observed.append(' · ', a); }
-    // When each source last read successfully (plan §12.3 item 3): a quiet
+    // The status line is two things: who, and when the page last read. What
+    // it stands for is a press away, in the panel under it — the counts, and
+    // when each source last read successfully (plan §12.3 item 3): a quiet
     // source and one that has stopped reading look identical from the list,
-    // so the page says which. A source whose last run failed reads red.
+    // so the page says which. A source whose last run failed reads red, and
+    // is named on the line itself.
+    const clock = (seconds) => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) });
+    const observed = $('#observed');
+    observed.replaceChildren(`${health.user}, read ${clock(false)}`);
+    if (health.failing?.length) observed.append(', ', el('span', 'failing', `${health.failing.join(', ')} failing`));
+    const reads = $('#reads');
+    reads.replaceChildren(el('p', null, `${health.user}, ${totals.queue} open, ${health.decisions} verdicts`));
+    const dl = el('dl');
     for (const [name, r] of Object.entries(health.read || {})) {
-      const span = el('span', r.ok ? 'read' : 'read failing', `${name} ${r.ok_at ? ago(r.ok_at) : 'never read'}`);
-      span.title = r.ok ? `${name}: last read ${r.ok_at ? new Date(r.ok_at).toLocaleString() : 'never'}` : `${name} failing: ${r.error || 'unknown'} — last good read ${r.ok_at ? new Date(r.ok_at).toLocaleString() : 'never'}`;
-      observed.append(' · ', span);
+      const dd = el('dd', r.ok ? 'read' : 'read failing', r.ok_at ? ago(r.ok_at) : 'never read');
+      dd.title = r.ok ? `${name}: last read ${r.ok_at ? new Date(r.ok_at).toLocaleString() : 'never'}` : `${name} failing: ${r.error || 'unknown'} — last good read ${r.ok_at ? new Date(r.ok_at).toLocaleString() : 'never'}`;
+      dl.append(el('dt', r.ok ? null : 'failing', name), dd);
     }
-    observed.append(` · polled ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
+    reads.append(dl);
+    if (health.failing?.length) { const a = el('a', 'failing', `${health.failing.join(', ')} failing`); a.href = '/api/sources'; a.title = 'the sources, their cursors and what went wrong'; const p = el('p'); p.append(a); reads.append(p); }
+    reads.append(el('p', null, `polled ${clock(true)}`));
   } catch (e) {
     if (gen !== generation) return;
     $('#dot').className = 'dot bad';
     $('#observed').textContent = `cannot reach the service: ${e.message}`;
+    $('#reads').replaceChildren(el('p', null, 'nothing was read'));
   }
 }
 

@@ -104,7 +104,6 @@ function row(i, node) {
   title.append(a, el('span', 'repo', i.kind === 'todo' && i.owner ? i.owner : i.repo || i.source));
   const why = el('div', 'why');
   if (i.reason) why.append(el('span', null, i.reason));
-  why.append(el('span', 'age', ago(i.last_activity)));
   what.append(title, why);
   const acts = el('div', 'acts');
   const button = (label, action, until) => { const b = el('button', action, label); b.type = 'button'; b.onclick = () => act(node, `/api/items/${i.id}/act`, { action, until }, (r) => `${i.title.slice(0, 48)}: ${action}${r.marked ? ` — ${r.marked}` : ''}`); return b; };
@@ -113,7 +112,7 @@ function row(i, node) {
   else if (i.state === 'open') acts.append(button('Done', 'done'));
   if (i.state === 'open') acts.append(button('Snooze 1d', 'snooze', '1d'), button('Later', 'later'));
   else acts.append(button('Reopen', 'open'));
-  li.append(what, acts);
+  li.append(what, el('div', 'rail', ago(i.last_activity)), acts);
   return li;
 }
 
@@ -276,8 +275,8 @@ async function load() {
     else if (!b.context.ok) summary.append(', ', el('span', 'context-off bad', `efforts ${b.context.stale ? 'stale' : 'missing'}: the task page did not answer (${b.context.error})`));
     $('#dot').className = `dot ${health.failing?.length || (b.context && !b.context.ok) ? 'bad' : 'ok'}`;
     const observed = $('#observed');
-    observed.replaceChildren(`${health.user} · read ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
-    if (health.failing?.length) { const a = el('a', 'failing', `${health.failing.join(', ')} failing`); a.href = '/api/sources'; observed.append(' · ', a); }
+    observed.replaceChildren(`${health.user}, read ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
+    if (health.failing?.length) { const a = el('a', 'failing', `${health.failing.join(', ')} failing`); a.href = '/api/sources'; observed.append(', ', a); }
     draw();
   } catch (e) {
     if (gen !== generation) return;
