@@ -363,9 +363,9 @@ document.addEventListener('keydown', (e) => {
   const li = rows().find((r) => Number(r.dataset.id) === cursor);
   if (!li || li.classList.contains('busy')) return;
   const i = li.item;
-  // Enter on a focused button or link is that control's, not the cursor's:
+  // Enter on a focused button, link or summary is that control's, not the cursor's:
   // a keyboard user expanding the rank must not also press Done.
-  if (e.key === 'Enter' && e.target.matches('button, a')) return;
+  if (e.key === 'Enter' && e.target.matches('button, a, summary')) return;
   if (e.key === 'Enter' || e.key === 'o') li.querySelector('.acts .primary')?.click();
   if (e.key === 'd' && i.kind !== 'question') act(li, i, 'done');
   if (e.key === 's') act(li, i, 'snooze', '1h');

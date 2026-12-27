@@ -170,6 +170,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; display: grid
 .word.P1 { color: var(--copper-2); font-weight: 500; }
 .word.P2 { color: var(--ink-2); }
 .row > .word { grid-area: word; }
+.row > .acts { grid-area: acts; }
 .what { grid-area: what; min-width: 0; display: grid; gap: 1px; }
 .title { font-weight: 600; font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; }
 /* The title may ellipsize only when it is longer than the whole line; the
@@ -195,7 +196,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; display: grid
 .row .rail { grid-area: rail; font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 /* Every action one press away and none behind a hover: the primary first,
    in the weight; the rest quiet, in the same places down the page. */
-.acts { grid-area: acts; display: flex; gap: 2px 16px; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; font-size: 13px; }
+.acts { display: flex; gap: 2px 16px; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; font-size: 13px; }
 /* Joining a meeting is yours to do, so it is the human's colour. */
 .acts .join.primary { color: var(--copper-2); }
 /* the ask's own buttons: a choice each, or one Ack — the quick answers */
