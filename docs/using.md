@@ -13,7 +13,9 @@ One ordered list of everything open — every tier, in [rank](ranking.md)
 order. **Snoozed** and **Later** are their own groups after it, because
 they are states rather than ranks; snoozed is ordered by wake time.
 
-Each row says where it is from by its kind — a thread shows its repository;
+Each row is a band with the same columns down the page: its tier, what it
+is and why, its age, and its actions — the row's main action first in
+weight, the rest quiet beside it. A row says where it is from by its kind — a thread shows its repository;
 a meeting shows when it starts (red inside the fifteen minutes) and offers
 **Join** beside **Open** — and **why it is where it is**: the top term's
 sentence, with the rank and the whole match set on hover.
@@ -26,8 +28,13 @@ repository. The grouping is a preference, kept in `localStorage`.
 **Narrow** with `?tier=&repo=&source=&owner=&q=` (`q` is a word from the
 title, key or repository). Filters live in the URL, so a reload or a
 pasted link asks the same question. Counts (`more`, "N open") are of what
-matches; counts by tier stay the whole queue's. On the page the tier tiles
-are those filters, and `/` focuses the find box.
+matches; counts by tier stay the whole queue's. On the page the tier counts
+in the masthead are those filters — the one in force is ruled under — and
+`/` focuses the find box.
+
+The masthead's status line says who the list is for and when the page last
+read, and names a source that is failing. Press it for the rest: the open
+and verdict counts, and when each source last read successfully.
 
 **Keyboard:** `j`/`k` (or the arrows) move, `d` done, `s`/`S` snooze 1 h /
 1 d, `l` later, `m` mute, Enter or `o` takes the row's main action, `/`

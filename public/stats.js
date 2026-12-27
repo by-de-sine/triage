@@ -18,7 +18,7 @@ const sv = (tag, attrs = {}, text) => { const e = document.createElementNS(svgNS
 /** A token's current value, so the marks follow the theme. */
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 /** The chart colours, read from the tokens at draw time. */
-const C = () => ({ teal: css('--teal'), copper: css('--copper'), crimson: css('--crimson'), gray: css('--ink-4'), ink: css('--ink-3'), surface: css('--surface') });
+const C = () => ({ teal: css('--teal'), copper: css('--copper'), crimson: css('--crimson'), gray: css('--ink-4'), ink: css('--ink-3') });
 const DAY = 86_400_000;
 /** A count for an axis or a tile: compact past ten thousand. */
 const fmtN = (n) => (n == null ? '—' : n >= 10_000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n * 100) / 100));
@@ -100,7 +100,7 @@ function caption(title, note, report = null, params = {}) {
   const c = el('figcaption'); c.append(el('b', null, title));
   const right = el('span', 'note');
   if (note) right.append(note);
-  if (report) { const a = el('a', 'json', 'json'); a.href = reportUrl(report, params); a.target = '_blank'; a.rel = 'noopener'; a.title = `this report, as JSON, for this window`; right.append(note ? ' · ' : '', a); }
+  if (report) { const a = el('a', 'json', 'json'); a.href = reportUrl(report, params); a.target = '_blank'; a.rel = 'noopener'; a.title = `this report, as JSON, for this window`; right.append(note ? ', ' : '', a); }
   c.append(right);
   return c;
 }
@@ -137,7 +137,7 @@ function nice(max) {
   return 10 * p;
 }
 /** The drawing width of a figure, from its box on the page. */
-const width = (fig) => Math.max(280, fig.clientWidth - 30);
+const width = (fig) => Math.max(280, fig.clientWidth);
 
 /** Columns per bucket: `up` series stacked above the baseline, `down`
  *  series stacked below it (arrivals over closures, the created-versus-
@@ -286,7 +286,7 @@ function bars(fig, { rows, series, buckets, bucket, color, you }) {
     svg.append(sv('line', { x1: sx, x2: sx + sparkW, y1: y + 24.5, y2: y + 24.5, stroke: css('--rule') }));
     if (you) svg.append(sv('text', { class: 'bar-label small', x: W - 2, y: y + 19, 'text-anchor': 'end', fill: r.actions?.total ? css('--copper-2') : null }, r.actions?.total ? `you ${r.actions.total}` : ''));
     const hit = sv('rect', { class: 'hit', x: 0, y, width: W, height: rowH, tabindex: 0 });
-    const show = (ev) => { const b = hit.getBoundingClientRect(); const top = Math.max(...vals), peak = vals.indexOf(top); showTip(ev?.clientX ?? b.x, ev?.clientY ?? b.y, r.key, [...series.map((s) => [s, r[s].total, s === 'actions' ? css('--copper') : s === lead ? color : null]), ...(top > 0 ? [['busiest', `${label(buckets[peak], bucket)} · ${top}`]] : [])]); };
+    const show = (ev) => { const b = hit.getBoundingClientRect(); const top = Math.max(...vals), peak = vals.indexOf(top); showTip(ev?.clientX ?? b.x, ev?.clientY ?? b.y, r.key, [...series.map((s) => [s, r[s].total, s === 'actions' ? css('--copper') : s === lead ? color : null]), ...(top > 0 ? [['busiest', `${label(buckets[peak], bucket)}, ${top}`]] : [])]); };
     hit.addEventListener('pointermove', show); hit.addEventListener('pointerleave', hideTip); hit.addEventListener('focus', () => show()); hit.addEventListener('blur', hideTip);
     svg.append(hit);
   });
@@ -351,7 +351,7 @@ function drawWhen(r) {
   panels.forEach(([title, key, color, sub], n) => {
     const fig = figs[n];
     const p = r.peak[key];
-    fig.append(caption(title, `${r.totals[key]}${p ? ` · peak ${p.weekday} ${p.hour}h` : ''}`, 'when', r.source ? { source: r.source } : {}));
+    fig.append(caption(title, `${r.totals[key]}${p ? `, peak ${p.weekday} ${p.hour}h` : ''}`, 'when', r.source ? { source: r.source } : {}));
     if (!r.totals[key]) { fig.append(el('div', 'empty', 'nothing in the window')); return; }
     fig.append(heat(fig, { weekdays: r.weekdays, grid: r.series[key], color }));
     fig.append(el('div', 'lead', sub));
@@ -379,7 +379,7 @@ function drawResponse(r) {
   const fig = $('#resp-chart'); fig.replaceChildren();
   fig.append(caption('from verdict to your action', r.note || `${r.n} of your actions`, 'response'));
   const row = el('div', 'kpis');
-  row.append(kpi('you', 'your actions', r.n, null, Object.entries(r.by_action).map(([k, v]) => `${v} ${k}`).join(' · ') || 'none in the window'));
+  row.append(kpi('you', 'your actions', r.n, null, Object.entries(r.by_action).map(([k, v]) => `${v} ${k}`).join(', ') || 'none in the window'));
   row.append(kpi('', 'median wait', hours(r.median_h), null, `p90 ${hours(r.p90_h)}`));
   row.append(kpi('alarm', 'interrupts answered', `${r.interrupts.answered}`, `of ${r.interrupts.sent}`, r.interrupts.answered ? `median ${hours(r.interrupts.median_h)} to your first action` : r.interrupts.sent ? 'none acted on here yet' : 'none sent in the window'));
   fig.append(row);
@@ -393,7 +393,7 @@ function drawResponse(r) {
 function drawChangelog(r) {
   const fig = $('#log-chart'); fig.replaceChildren();
   const T = r.totals;
-  fig.append(caption('what moved, and who moved it', `${T.items} rows · you ${T.who.you} · others ${T.who.others} · bots ${T.who.bots} · ${T.interrupts} interrupted${T.folded ? ` · ${T.folded} past the cap, in the JSON as a count` : ''}`, 'changelog'));
+  fig.append(caption('what moved, and who moved it', `${T.items} rows, you ${T.who.you}, others ${T.who.others}, bots ${T.who.bots}, ${T.interrupts} interrupted${T.folded ? `, ${T.folded} past the cap, in the JSON as a count` : ''}`, 'changelog'));
   const rows = r.buckets.slice().reverse().flatMap((b) => b.entries.map((e) => ({ ...e, bucket: b.key })));
   if (!rows.length) { fig.append(el('div', 'empty', 'nothing in the window')); return; }
   fig.append(el('div', 'lead', '"you" is every name you act under on the source — your agents included. A row that reached Slack is marked.'));
@@ -412,7 +412,7 @@ function drawChangelog(r) {
     row.append(el('td', null, e.repo || e.source || '—'));
     row.append(el('td', null, e.actors.map(name).join(', ') || '—'));
     row.append(el('td', null, Object.entries(e.events).map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', ') || '—'));
-    row.append(el('td', null, e.verdict ? `${e.verdict.tier} ${e.verdict.rule}${e.verdict.reason ? ` — ${e.verdict.reason}` : ''}${e.interrupted ? ' · interrupted' : ''}` : '—'));
+    row.append(el('td', null, e.verdict ? `${e.verdict.tier} ${e.verdict.rule}${e.verdict.reason ? ` — ${e.verdict.reason}` : ''}${e.interrupted ? ', interrupted' : ''}` : '—'));
     row.append(el('td', null, e.actions.join(', ') || '—'));
     t.append(row);
   }
@@ -426,7 +426,7 @@ async function load() {
   const gen = ++generation;
   for (const f of document.querySelectorAll('.chart')) f.classList.add('loading');
   const w = window_();
-  $('#window').textContent = `${new Date(w.since).toLocaleDateString([], { month: 'short', day: 'numeric' })} → today · by the ${w.bucket}`;
+  $('#window').textContent = `${new Date(w.since).toLocaleDateString([], { month: 'short', day: 'numeric' })} → today, by the ${w.bucket}`;
   for (const b of $('#range').children) b.setAttribute('aria-pressed', String(parseInt(b.dataset.days, 10) === state.days));
   try {
     const [flow, when, where, response, changelog, health] = await Promise.all([
@@ -436,7 +436,7 @@ async function load() {
     if (gen !== generation) return;
     drawFlow(flow); drawWhen(when); drawWhere(where); drawResponse(response); drawChangelog(changelog);
     $('#dot').className = `dot ${health.failing?.length ? 'bad' : 'ok'}`;
-    $('#observed').textContent = `${health.user} · ${health.items} items · ${health.decisions} verdicts · ${flow.tz}`;
+    $('#observed').textContent = `${health.user}, ${health.items} items, ${health.decisions} verdicts, ${flow.tz}`;
     const glance = $('#glance'); glance.replaceChildren();
     const tile = (cls, text) => { const t = el('span', `tile ${cls}`); t.textContent = text; return t; };
     glance.append(tile('', `${flow.totals.open.now} open`), tile('p1', `${flow.totals.closed.you} closed by you`), tile('p0', `${flow.totals.interrupts} interrupts`));

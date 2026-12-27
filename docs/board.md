@@ -78,8 +78,8 @@ Parked and stable themes have their own shelves beneath the rest.
 Your last touch, newest first — the opposite of the list on purpose: when
 you are jumping between fronts, the one you just left is the one you are
 most likely going back to. The order menu (`o`) also sorts by the clock or
-by state; it is a preference, kept in `localStorage`. The tiles in the
-masthead narrow to one word; `/` finds a theme by name; `/board?open=<name>`
+by state; it is a preference, kept in `localStorage`. The state counts in
+the masthead narrow to one word; `/` finds a theme by name; `/board?open=<name>`
 is a link to one card, opened.
 
 **Keyboard:** `j`/`k` move, Enter opens a card, `p` parks or unparks it,
