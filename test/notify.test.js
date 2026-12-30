@@ -25,6 +25,11 @@ test('the line a message quotes is the first prose, not the form around it', () 
   // Text that is all form is still a line; nothing at all is nothing.
   assert.equal(excerpt('## Summary\n\n> [!WARNING]\n> draft'), '## Summary > [!WARNING] > draft');
   assert.equal(excerpt(null), '');
+  // A fence closes on one at least as long; a name in a code span and an
+  // address in angle brackets are text, not markup.
+  assert.equal(excerpt('Context.\n~~~~text\n~~~\n~~~~\nFixes the race.'), 'Context. Fixes the race.');
+  assert.equal(excerpt('Before.\n```\nnever closed'), 'Before.');
+  assert.equal(excerpt('Call `__init__` before **use**, see <https://x.example/a> or <ops@example.com>.<br>'), 'Call `__init__` before use, see https://x.example/a or ops@example.com.');
   // Every shape quotes it.
   const event = { kind: 'opened', actor: 'bob', ts: '2026-09-12T16:00:00Z', url: 'https://x/1', body };
   const it = { id: 1, key: 'o/r#1', source: 'github', kind: 'pull', title: 'T', url: 'https://x/1', repo: 'o/r' };
