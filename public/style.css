@@ -129,6 +129,8 @@ div.pulse, .pulse summary { display: flex; align-items: center; gap: 8px; }
 .controls input[type="search"] { width: 160px; }
 .controls input[type="search"]:focus { width: 220px; }
 .chips { display: inline-flex; gap: 4px 14px; flex-wrap: wrap; }
+/* Empty, it would still take the gap and hold the find box off the edge. */
+.chips:empty { display: none; }
 /* A filter in force is the machine's: teal, and its press takes it away. */
 .chip { padding: 0; color: var(--teal-2); font-weight: 600; }
 .chip .x { margin-left: 5px; color: var(--ink-3); font-weight: 400; }
@@ -162,9 +164,10 @@ main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; display: grid
 /* The keyboard's cursor: a teal edge, so the act keys have a visible target. */
 .row.current, .card.current { background: var(--surface); box-shadow: inset 3px 0 0 var(--teal); }
 .row.gone { opacity: 0; transform: translateX(12px); }
-/* After an act, the row that slid under the cursor says so, once. */
+/* After an act, the row that slid under the cursor says so, once, and
+   fades to its own ground: the cursor's tint, usually, not the page. */
 .row.moved { animation: moved 1.4s ease-out; }
-@keyframes moved { 0%, 40% { background: var(--copper-ghost); } 100% { background: transparent; } }
+@keyframes moved { 0%, 40% { background: var(--copper-ghost); } }
 .word { font: 300 1.2em/1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 .word.P0 { color: var(--crimson); font-weight: 700; }
 .word.P1 { color: var(--copper-2); font-weight: 500; }
@@ -228,6 +231,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; display: grid
   main { padding: 16px; }
   .row { gap: 4px 12px; grid-template-areas: "word what rail" "acts acts acts"; }
   .acts { gap: 2px 14px; }
+  /* A phone has no hover to read a clipped title by, so it wraps. */
+  .title > a, .title .plain { white-space: normal; overflow-wrap: anywhere; }
   .foot { padding: 12px 16px 26px; }
 }
 
@@ -264,7 +269,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; display: grid
 .chart figcaption .note, .chart details, .legend { font-size: 12.5px; color: var(--ink-3); }
 .chart figcaption .note a.json { color: var(--teal-2); text-decoration: underline; text-underline-offset: 3px; }
 .chart figcaption .note a.json:hover { color: var(--teal); }
-.chart .lead { font-size: 12.5px; color: var(--ink-2); }
+.charts .lead { font-size: 12.5px; color: var(--ink-2); }
+/* A note on all of a section's charts runs under all of them. */
+.charts > .lead { grid-column: 1 / -1; }
 .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
 .chart .grid line { stroke: var(--rule); stroke-width: 1; }
 .chart .axis text, .chart .dl, .chart .bar-label.small { font: 11px var(--text); fill: var(--ink-3); }
