@@ -26,6 +26,7 @@ npm run demo      # every source on its fake at http://127.0.0.1:3300
 server.js        boot: config, store, the sources that resolve, delivery, the runner, the API
 sources/         one file per source — github, gitlab, calendar, ledger, ha, crm, questions — and health, which watches the others
 rules/           thread.js (both forges), calendar, ledger, ha, crm — ordered, named, each with a claim
+lib/prepare.js   the optional command that looks at a pull request before its message goes out (docs/prepare.md)
 deliver/         slack.js (the guards and the answer on every decision), notify.js (the webhook client),
                  messages.js (the slack / discord / generic shapes), blocks.js (the app's messages and views),
                  handlers.js (the app's buttons, /triage, Home), interrupts.js (what may interrupt, four layers)
@@ -61,7 +62,7 @@ for every source** rather than naming one. That is how every optional
 member of the source contract arrived — `due` and `describeCursor` for the
 calendar, `time` for ranking, `reconcile` and `governs` for state-shaped
 sources, `settled` and `recheck` for grooming, `project` for interrupt preferences, `theme` for the board, `whoami` and `mark` for a
-second forge — each a map built at boot from the registered sources. The
+second forge, `vouch` for prepared notes — each a map built at boot from the registered sources. The
 test a change has to pass: nothing in `lib/` outside an API client says the
 new thing's name.
 
@@ -107,11 +108,14 @@ nothing in `lib/` or `deliver/` says the new source's name. If the seam
 does not offer what you need, widen it for every source — a new optional
 member of the contract — rather than branching on yours.
 
-**There is no model here, and no seam for one** ([plan §13](docs/plan.md#13-the-reframe-that-removes-the-model-triage-is-a-source-not-a-mind)).
+**There is no model here** ([plan §13](docs/plan.md#13-the-reframe-that-removes-the-model-triage-is-a-source-not-a-mind)).
 The rank is the structural terms in `lib/rank.js`; `decisions` is what the
 rules observed; the only write path is `act()`. A change that writes a
 judgement into the store, calls a model, or adds a write path that carries
-an opinion goes to the plan first.
+an opinion goes to the plan first. The one place a program's opinion is kept
+is [prepared notes](docs/prepare.md): from a command the owner names, in a
+table only the messages and the page read. Everything has to work with it
+off.
 
 ## Running an instance
 
@@ -128,7 +132,7 @@ an instance starts with only what its own file says — usually GitHub, with
 the token `gh` holds.
 
 Each source has a `fake` mode, and one source at a time is usually what a
-change wants (`TRIAGE_DEMO=1` turns on all six):
+change wants (`TRIAGE_DEMO=1` turns them all on):
 
 | Source | To exercise it | Notes |
 |---|---|---|
@@ -137,6 +141,7 @@ change wants (`TRIAGE_DEMO=1` turns on all six):
 | Calendar | `TRIAGE_CALENDAR=fake`, or `TRIAGE_CALENDAR_FILE` naming a `.ics` you edit between polls | read-only whatever you point it at |
 | Ledger | `TRIAGE_LEDGER` naming a queue file | read-only; the real file is safe |
 | Home Assistant | `TRIAGE_HA=fake` | never a real Home Assistant: its token is not read-only |
+| Team questions | `TRIAGE_QUESTIONS=fake` | a real one writes your answers to the organization Project |
 | CRM | `TRIAGE_CRM=fake` (the interrupt arrives on the second read), or a real read-only key | a real key is safe, but use a fresh store — see [crm.md](docs/sources/crm.md#who-is-not-you) |
 
 `POST /api/sources/<name>/run` polls now and answers with what was decided.
@@ -219,6 +224,7 @@ forge and writing nothing. For the calendar, the equivalent is
 | what the demo boots | `demo.test.js` |
 | the runner — ingest, the clock, reconcile, snooze wakes | `pipeline.test.js` |
 | grooming — settled, expire, recheck, the boot retry, the health source | `groom.test.js` |
+| prepared notes — who is eligible, the wait, the command, its answer | `prepare.test.js` |
 | the store | `store.test.js` |
 | the Slack SDKs themselves — a Dependabot bump | `slack-sdk.test.js`: the real packages over a fake Slack, skipped without `node_modules`, required in CI's `install` job |
 

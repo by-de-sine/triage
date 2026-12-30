@@ -31,8 +31,9 @@ file, not the process:
   `notifications` scope, GitLab's `read_api` (plus `api` only if Done is to
   mark a todo done), a read-only CRM key, a calendar feed URL. The writes
   the tree makes are listed in each source's page under `docs/sources/`:
-  Done marks a thread read, a todo done or a chore ticked, and that is
-  all. Home Assistant's token is the one that is not read-only, which is
+  Done marks a thread read, a todo done or a chore ticked, submitting a
+  [team question](docs/sources/team-questions.md) saves your answers as a
+  draft in its Project, and that is all. Home Assistant's token is the one that is not read-only, which is
   why no development instance is ever pointed at a real one
   ([AGENTS.md](AGENTS.md)).
 - **The page binds to `127.0.0.1` and has no authentication of its own.**
@@ -41,10 +42,11 @@ file, not the process:
   hostname ([deploying](docs/deploy.md)). The API never returns a token.
 - **What leaves the box** is one HTTP POST per interrupt to the webhook you
   configured, or a Socket Mode connection the Slack app opens outbound.
-  The message carries the item's title, link and the rule that fired, and
+  The message carries the item's title, link and the rule that fired, any
+  [prepared notes](docs/prepare.md) in short, and
   the one line that says why — a comment's first line, a meeting's
-  location and guests; the generic shape also carries the item's data and
-  the event's body cut at 600 characters, because the endpoint is yours
+  location and guests; the generic shape also carries the item's data,
+  the event's body cut at 600 characters and the prepared notes whole, because the endpoint is yours
   to render. That is private work, so it goes only to the endpoint you
   named, over https unless the endpoint is loopback, and never follows a
   redirect. Nothing from your `.env` is ever in it. The board's task page
@@ -56,6 +58,24 @@ file, not the process:
   Dependabot keeps them and the pinned CI actions current, and CI's
   `install` job holds a bump to the contract `deliver/` relies on
   (`test/slack-sdk.test.js`) before a person reads it.
+
+## The command that prepares notes
+
+[Prepared notes](docs/prepare.md) are off unless you name a command. When
+you do, that command runs on your machine, as you, because somebody else
+opened a pull request:
+
+- **Triage narrows who can cause a run** — listed projects, authors the
+  forge says have landed work there, a daily limit — and hands the command
+  the pull request's coordinates and none of triage's credentials.
+- **It does not sandbox the command.** `HOME` is yours, so anything the
+  command runs can use your logins. Having landed one pull request is a
+  reason to spend effort on somebody's next one; it does not make its text
+  or its code safe. A command that only reads needs no more than that; one
+  that builds or tests the change is running a contributor's code, and
+  where it does so is your decision.
+- **What it prints is treated as untrusted**: clipped, escaped in Slack,
+  allowed to mention nobody, and written to the page as text, not markup.
 
 ## What a contributor can reach
 

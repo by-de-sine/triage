@@ -70,6 +70,7 @@ What triage holds, and what it does with it, is in
 - [Using the list](docs/using.md) — the page, acting on items, reports
 - [The board](docs/board.md) — the same items by theme: where you were, and what state each front is in
 - [Interrupts](docs/interrupts.md) — what reaches Slack, and making it yours
+- [Prepared notes](docs/prepare.md) — optional: a command of yours, a model if you like, reads a pull request first
 - [Ranking](docs/ranking.md) — tiers and the order
 - [Configuration](docs/configuration.md) · [HTTP API](docs/api.md) · [Deploying](docs/deploy.md)
 - [Architecture](docs/architecture.md) — the four seams and the store

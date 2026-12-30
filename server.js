@@ -15,6 +15,7 @@ import { board } from './lib/themes.js';
 import { NerveApi } from './lib/nerve-api.js';
 import { Ranker } from './lib/rank.js';
 import { backfill } from './lib/backfill.js';
+import { Preparer } from './lib/prepare.js';
 import { GoogleApi, readCredentials } from './lib/google-api.js';
 import github from './sources/github.js';
 import gitlab from './sources/gitlab.js';
@@ -35,7 +36,7 @@ import health from './sources/health.js';
 import healthRules from './rules/health.js';
 import { GitHubProjectsApi } from './lib/github-projects.js';
 import { createQuestionSubmitter } from './sources/question-submission.js';
-import { existsSync } from 'node:fs';
+import { accessSync, constants, existsSync } from 'node:fs';
 import { isMe } from './lib/util.js';
 
 const log = (m) => console.error(`${new Date().toISOString()} triage: ${m}`);
@@ -180,7 +181,16 @@ const rank = new Ranker({ ...cfg.rank, shapes: Object.fromEntries(sources.filter
 // Plan §14.3: what a project is, per source — the same map-built-at-boot
 // the ranker's `shapes` is, so nothing in deliver/ knows a repository from
 // a calendar and a source that declares none is not a special case.
-const deliver = new SlackDelivery(store, { ...cfg.slack, user, rank, log, projects: Object.fromEntries(sources.filter((s) => s.project).map((s) => [s.name, s.project])) });
+const projectOf = Object.fromEntries(sources.filter((s) => s.project).map((s) => [s.name, s.project]));
+// Plan §19: the command that looks first, when one is named. `vouch` is
+// built from the sources like every other such map.
+const prepare = cfg.prepare ? new Preparer(store, { ...cfg.prepare, projectOf, vouch: Object.fromEntries(sources.filter((s) => s.vouch).map((s) => [s.name, s.vouch])), log }) : null;
+if (prepare) {
+  let runnable = true;
+  try { accessSync(cfg.prepare.command, constants.X_OK); } catch { runnable = false; }
+  log(`prepare: ${cfg.prepare.command} for ${cfg.prepare.projects.join(', ')} — a message waits at most ${Math.round(cfg.prepare.holdMs / 60_000)} min, ${cfg.prepare.perDay} runs a day${runnable ? '' : ' — NOT EXECUTABLE, so every run will fail'}`);
+} else log('prepare: off (TRIAGE_PREPARE_COMMAND)');
+const deliver = new SlackDelivery(store, { ...cfg.slack, user, rank, log, prepare, projects: projectOf });
 log(`rank: claim ${cfg.rank.weights.claim} · time ${cfg.rank.weights.time} (${Object.keys(rank.shapes).join(', ') || 'none'}) · prefer ${cfg.rank.weights.prefer}${cfg.rank.prefer.length ? ` (${cfg.rank.prefer.length} stated)` : ' — nothing stated (TRIAGE_RANK_PREFER)'}`);
 log(`slack: interrupts on ${Object.entries(deliver.interruptMap).map(([k, v]) => `${k}: ${v.join(', ') || 'nothing'}`).join(' · ') || 'nothing (TRIAGE_INTERRUPT=off)'}${cfg.prefsFile ? ` · ${cfg.slack.interrupts.statements.length} statements over ${Object.keys(cfg.prefs.projects).length} projects (${cfg.prefsFile})` : ''}`);
 // Plan §14.1: a webhook's channel message notifies nobody unless it names
@@ -204,6 +214,7 @@ const marks = {
 const submissions = questionsApi ? { questions: createQuestionSubmitter({ api: questionsApi, login: identity.questions }) } : {};
 const act = createActor({ store, marks, submissions, deliver, rank, log });
 await deliver.start({ act });
+prepare?.start({ deliver });
 // M5's bootstrap, once, bounded: the backlog predates every feature the
 // ranker wants and nothing else will ever compute one for it (plan §11.8).
 // Rules re-run from stored history; a feature nobody can know stays absent.
@@ -382,6 +393,7 @@ const shutdown = async (sig) => {
   runner.stop();
   await new Promise((r) => server.close(r));   // in-flight requests finish first
   await Promise.allSettled([...runner.inflight.values()]);   // a poll in progress lands its verdicts
+  await prepare?.stop();
   await deliver.stop().catch(() => {});
   store.close();
   led?.cleanup?.();

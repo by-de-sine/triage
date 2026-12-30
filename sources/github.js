@@ -37,6 +37,7 @@ import { threadTime, threadSettled, sameRepos } from '../lib/forge.js';
 
 const KINDS = { PullRequest: 'pull', Issue: 'issue', Commit: 'commit', Release: 'release', Discussion: 'discussion', CheckSuite: 'checks', RepositoryInvitation: 'invitation', SecurityAlert: 'alert' };
 const ROLE_BY_REASON = { author: 'authored', mention: 'mentioned', team_mention: 'mentioned', review_requested: 'review_requested', assign: 'assigned', comment: 'commented', state_change: 'subscribed', subscribed: 'subscribed', manual: 'subscribed', ci_activity: 'subscribed', invitation: 'subscribed', security_alert: 'subscribed' };
+const VOUCHED = { CONTRIBUTOR: 'has landed work here before', COLLABORATOR: 'is a collaborator', MEMBER: 'is a member of the organization', OWNER: 'owns the repository' };
 const CURSOR_TTL_MS = 30 * 86_400_000;
 const MAX_PAGES = 20; // 1,000 threads; a safety cap, not a design limit
 const ISSUE_PAGES = 10; // 1,000 open issues per repository; the same kind of cap
@@ -110,6 +111,16 @@ export default {
    *  than reading `item.repo` itself, because a source whose projects are
    *  not repositories must not have to pretend they are. */
   project: (item) => item.repo || null,
+
+  /** Plan §19: why this author's work may be looked at before you ask, or
+   *  null. GitHub says what an author is to the repository on the pull
+   *  request itself; `CONTRIBUTOR` is somebody with a commit already on it,
+   *  the line GitHub draws for running a fork's checks without approval. */
+  vouch(item) {
+    const { author, association } = item.data || {};
+    if (!author || isBot(author)) return null;
+    return VOUCHED[association] ? `${author} ${VOUCHED[association]}` : null;
+  },
 
   /** Who the items belong to on GitHub: `GITHUB_USER`, else `GET /user`,
    *  resolved once at boot (server.js) and handed to every rule as `me`. */
@@ -297,6 +308,8 @@ function issueData(s, extra = {}) {
   return {
     type: s.pull_request ? 'PullRequest' : 'Issue', number: s.number, state: s.merged || s.merged_at ? 'merged' : s.state, closed_at: s.merged_at || s.closed_at || null, author: s.user?.login || null, draft: !!s.draft,
     assignees: (s.assignees || []).map((u) => u.login).filter(Boolean), labels: (s.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean),
+    // A pull request's newest commit, and what its author is to the repository.
+    ...(s.head?.sha ? { head: s.head.sha } : {}), ...(s.author_association ? { association: s.author_association } : {}),
     ...extra,
   };
 }

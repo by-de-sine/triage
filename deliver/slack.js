@@ -113,7 +113,7 @@ const hours = (ms) => Math.round(ms / 3_600_000);
 const where = (channel, ts) => (ts ? `${channel} ${ts}` : channel);
 
 export class SlackDelivery {
-  constructor(store, { mode = null, notify = null, webhookUrl = null, botToken, appToken, userId, user = null, quiet = '23:00-07:00', tz = Intl.DateTimeFormat().resolvedOptions().timeZone, coalesceMs = 600_000, maxAgeMs = 86_400_000, interrupts = INTERRUPTS, projects = {}, mention = null, rank = null, client = null, homeDelayMs = 2_000, homeEveryMs = 900_000, now = () => new Date(), log = () => {} } = {}) {
+  constructor(store, { mode = null, notify = null, webhookUrl = null, botToken, appToken, userId, user = null, quiet = '23:00-07:00', tz = Intl.DateTimeFormat().resolvedOptions().timeZone, coalesceMs = 600_000, maxAgeMs = 86_400_000, interrupts = INTERRUPTS, projects = {}, mention = null, rank = null, client = null, homeDelayMs = 2_000, homeEveryMs = 900_000, prepare = null, now = () => new Date(), log = () => {} } = {}) {
     this.store = store;
     // Which shape the webhook posts (deliver/messages.js). `slack` unless
     // told otherwise, which is what every webhook before G2 was; `off` is
@@ -161,6 +161,10 @@ export class SlackDelivery {
     this.homeEveryMs = homeEveryMs;
     this.homeTimer = null;
     this.homeAt = 0;
+    // Plan §19: what may ask for a message to wait for its notes
+    // (lib/prepare.js). Null is the normal case.
+    this.prepare = prepare;
+    this.flushing = Promise.resolve();
   }
 
   /** Redraws of one item's DM run one after another: a coalesced repeat
@@ -276,8 +280,9 @@ export class SlackDelivery {
    *  interaction, and survive as links (plan §11.6 — acting is the page's
    *  job). `app` is untouched. */
   message({ item, decision, event, acted = null }) {
-    if (this.webhook) return (SHAPES[this.notify] || SHAPES.slack)({ item, decision, event, mention: this.mention });
-    return p0Message({ item, decision, event, acted, interactive: true, mention: null });
+    const prepared = this.store.preparedFor(item.id, decision?.id);
+    if (this.webhook) return (SHAPES[this.notify] || SHAPES.slack)({ item, decision, event, prepared, mention: this.mention });
+    return p0Message({ item, decision, event, acted, prepared, interactive: true, mention: null });
   }
 
   async deliver({ item, decision, event, ignoreAge = false }) {
@@ -294,6 +299,13 @@ export class SlackDelivery {
     const now = this.now();
     const ts = Date.parse(event?.ts || item.last_activity || 0);
     if (!ignoreAge && this.maxAgeMs && now - ts > this.maxAgeMs) return { delivered: false, note: `not delivered: event is ${hours(now - ts)} h old (older than ${hours(this.maxAgeMs)} h)` };
+    // Offered before the quiet window is asked about, so what arrives in the
+    // night has its notes by the morning.
+    const until = this.prepare ? await this.prepare.offer({ item, decision }) : null;
+    if (until) {
+      this.#hold(item, decision, now);
+      return { delivered: false, note: `held: being prepared, until ${fmt(localMinutes(until, this.tz))} at the latest` };
+    }
     if (inQuiet(this.quiet, now, this.tz)) {
       this.#hold(item, decision, now);
       return { delivered: false, note: `held: quiet window until ${fmt(this.quiet.end)}` };
@@ -328,6 +340,14 @@ export class SlackDelivery {
     else this.store.addDelivery({ item_id: item.id, channel: this.channelName, status: 'held', decision_id: decision.id }, now.toISOString());
   }
 
+  /** The held row a message for this decision settles, or null. One that
+   *  was given a newer decision while the message was on its way is still
+   *  owed. */
+  #told(item, decision) {
+    const held = this.store.heldDeliveries().find((d) => d.item_id === item.id);
+    return held && (held.decision_id ?? 0) <= (decision?.id ?? Infinity) ? held : null;
+  }
+
   async send({ item, decision, event }, now) {
     const msg = this.message({ item, decision, event });
     // Coalesce onto the last DM, whatever dropped holds have been recorded
@@ -342,6 +362,10 @@ export class SlackDelivery {
       await this.#serial(item.id, () => this.client.chat.update({ channel: last.channel, ts: last.message_ts, ...body }));
       this.drawn.delete(`${last.channel} ${last.message_ts}`);
       this.store.updateDelivery(last.id, { message_ts: last.message_ts, status: 'sent', decision_id: decision.id }, now.toISOString());
+      // The DM says it now, so a row that was holding it is finished: left
+      // held, every flush would redraw the DM and restart its window.
+      const held = this.#told(item, decision);
+      if (held) this.store.updateDelivery(held.id, { status: 'dropped', decision_id: decision.id }, now.toISOString());
       this.#homeSoon();
       return { delivered: true, note: `updated ${last.channel} ${last.message_ts} (coalesced)` };
     }
@@ -353,7 +377,7 @@ export class SlackDelivery {
     // the app posts to a DM and gets back the channel and `ts` a later
     // update names.
     const r = this.webhook ? await this.client.post(msg) : await this.client.chat.postMessage({ channel: this.channelName, ...msg, unfurl_links: false });
-    const held = this.store.heldDeliveries().find((d) => d.item_id === item.id) || null;
+    const held = this.#told(item, decision);
     // In app mode a held row was keyed on the user id and the DM it became
     // has its own channel id, which is what a later chat.update must name.
     // In webhook mode both are the literal `webhook` and nothing moves.
@@ -378,7 +402,7 @@ export class SlackDelivery {
    *  the reply fail; that is answered by posting fresh, which becomes the
    *  item's message, and so returns null for `send` to carry on. */
   async #fold(last, { item, decision, event }, msg, now) {
-    const reply = p0Message({ item, decision, event, interactive: false, mention: null });
+    const reply = p0Message({ item, decision, event, prepared: this.store.preparedFor(item.id, decision?.id), interactive: false, mention: null });
     let r;
     try { r = await this.client.chat.postMessage({ channel: last.channel, thread_ts: last.message_ts, reply_broadcast: true, ...reply, unfurl_links: false }); }
     catch (e) { this.log(`slack: ${item.key}: could not reply to ${last.channel} ${last.message_ts} (${e.data?.error || e.message}) — posting fresh`); return null; }
@@ -391,7 +415,7 @@ export class SlackDelivery {
     catch (e) { drawn = false; this.log(`slack: ${item.key}: could not redraw ${last.channel} ${last.message_ts} — ${e.data?.error || e.message}`); }
     const nowIso = now.toISOString();
     this.store.updateDelivery(last.id, { message_ts: last.message_ts, status: 'sent', decision_id: decision.id }, nowIso);
-    const held = this.store.heldDeliveries().find((d) => d.item_id === item.id) || null;
+    const held = this.#told(item, decision);
     const row = { channel: r.channel || last.channel, message_ts: r.ts, thread_ts: last.message_ts, status: 'sent', decision_id: decision.id };
     if (held) this.store.updateDelivery(held.id, row, nowIso);
     else this.store.addDelivery({ item_id: item.id, ...row }, nowIso);
@@ -506,13 +530,38 @@ export class SlackDelivery {
     return { flushed, home };
   }
 
-  /** Send what the quiet window held, once it is over. One message per item. */
-  async flush() {
+  /** A preparation finished (plan §19). The message that was waiting for it
+   *  goes out now; when none was — it had gone ahead, or this is a later
+   *  run — `tell` says whether the notes are worth one of their own. */
+  prepared({ itemId, preparationId, tell }) {
+    // Asked in the flush's turn: a row being sent this moment, without the
+    // notes, still reads as held.
+    return this.#turn(() => {
+      const item = this.store.item(itemId);
+      if (tell && item?.state === 'open' && !this.store.heldDeliveries().some((d) => d.item_id === itemId)) {
+        const decision = this.store.decisionsFor(itemId).find((d) => d.id === this.store.preparation(preparationId).decision_id);
+        if (decision) this.#hold(item, decision, this.now());
+      }
+      return this.#flush();
+    });
+  }
+
+  /** Send what the quiet window held, once it is over. One message per item.
+   *  One flush at a time: the minute's and a finished preparation's would
+   *  otherwise both send the same held row. */
+  flush() { return this.#turn(() => this.#flush()); }
+  #turn(fn) {
+    const next = this.flushing.catch(() => {}).then(fn);
+    this.flushing = next;
+    return next;
+  }
+  async #flush() {
     const now = this.now();
     if (!this.enabled || inQuiet(this.quiet, now, this.tz)) return 0;
     let n = 0;
     for (const d of this.store.heldDeliveries()) {
       const item = this.store.item(d.item_id);
+      if (this.prepare?.waiting(d.item_id, now)) continue;
       // In webhook mode a held row may be waiting on the coalesce window a
       // send opened rather than on quiet; either way this is where the one
       // follow-up goes out, and it goes at the window's end.
@@ -527,6 +576,7 @@ export class SlackDelivery {
       const decision = this.store.decisionsFor(d.item_id).find((x) => x.id === d.decision_id) || this.store.lastDecision(d.item_id);
       const events = this.store.events(d.item_id);
       const event = events.filter((e) => decision?.event_ids.includes(e.id)).at(-1) || events.at(-1);
+      if (this.store.preparedFor(d.item_id, decision?.id)) why = ' (after preparing)';
       try {
         const r = await this.send({ item, decision, event }, now);
         if (decision) this.store.markDelivered(decision.id, true, r.note + why);

@@ -132,7 +132,7 @@ needed until milestone 3.
   the unit and the `publish` file live in the host's own configuration
   repository, because the deployment is machine meta-work — the
   one deliberate deviation from the services doctrine, since unlike its other services
-  the code *is* developed. Deploy is `AGENTS.md` §Deploy.
+  the code *is* developed. Deploy is [deploy.md](deploy.md).
 - **CI** *(added 2026-10-28, the repository being public with a second
   reader and open to strangers):* `.github/workflows/ci.yml`, on GitHub's
   runners, GitHub's own actions pinned to commits and nothing else — the
@@ -1734,8 +1734,8 @@ rule (§Deploy) stays as written.
 - **Not an inbox for everything.** A source is something a rule can read
   structure from; a firehose with no `my_role` and no actor is not one
   (§11.2's standing strain).
-- **Not a mind.** §13 is decided: no model, no seam for one, no judgement
-  written into the store from inside or outside.
+- **Not a mind.** §13 is decided: no model, and no judgement that a rule,
+  the rank or a state reads. §19 is the one place somebody else's is shown.
 - **Not a team tool.** Triage is one person's queue. `user` stays a column
   and does not become a login; a second person runs a second instance,
   which is what §12.3's "a second user can arm the ones they want" means,
@@ -1936,6 +1936,40 @@ tab is open and would make every abandoned tab look current.
   otherwise.*
 - **(d) Parking one effort rather than a whole theme.** *Default: no; the
   task page already pins a task.*
+
+## 19. Prepared notes: a command looks first (2026-12-29)
+
+An interrupt about a pull request arrives in a minute and is answered in
+days, because all it says is that there is something to read. The owner's
+call: let something read it first, and say what will probably be done.
+
+**This amends §13, narrowly.** §13 took the model out because a per-item
+sentence restated the rule and because an opinion in the store would end up
+in the order. Neither is reopened:
+
+1. **Triage still calls no model.** It runs a command it was told to run
+   and has no idea what is inside. No provider, key, prompt or dependency.
+2. **The answer is drawn and never read.** It lives in its own table; no
+   rule, term, report or state change looks at it. §13.3's property — the
+   rank is structural — holds unchanged.
+3. **Off is the whole product.** Unset, no code path differs.
+
+What is different from M2 is the evidence: that model saw one comment, and
+this command may read the diff, the discussion and the checks.
+
+**Landed work is the line for spending effort**, the one GitHub draws for
+running a fork's checks unasked. It is a source's to answer (`vouch`), so
+nothing in `lib/` knows what a contributor is on any forge.
+
+**The message waits, at most twenty minutes.** Two messages about one thing
+is worse than one a little later, for an event answered in days. The wait
+is a held delivery row like any other, so a restart, a press and the quiet
+window already treat it correctly.
+
+**Not decided here.** *(a)* Preparing on GitLab: needs a merged-count call.
+*(b)* A cooldown across items — after one message, hold the rest for an
+hour and send them together — which is delivery's and needs no command.
+*(c)* Preparing anything but a pull request.
 
 ## Team questions in an organization Project
 

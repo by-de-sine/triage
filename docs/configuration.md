@@ -54,6 +54,11 @@ projects are one theme is the preferences file's `themes` block.
 `TRIAGE_INTERRUPT`, `TRIAGE_PREFS` and the Slack app's tokens — see
 [interrupts](interrupts.md#configuration).
 
+## Prepared notes
+
+`TRIAGE_PREPARE_*` and `TRIAGE_URL` — see
+[prepared notes](prepare.md#configuration). Off unless a command is named.
+
 ## Ranking
 
 `TRIAGE_RANK_*` — see [ranking](ranking.md#configuration).

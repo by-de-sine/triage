@@ -108,6 +108,9 @@ function row(i) {
   // explanation, the number is only its order, and it stays hover-only).
   const sentence = i.reason || whyOf(i);
   if (sentence) why.append(el('span', null, sentence));
+  // What was prepared for it, if anything was: the likely action, and the
+  // notes behind it one press away.
+  if (i.prepared) { const n = el('a', 'prepared', `${i.prepared.action ? `likely: ${i.prepared.action} — ` : ''}${i.prepared.headline}`); n.href = `/prepared.html?item=${i.id}`; why.append(n); }
   if (i.rank != null || i.matches?.length) {
     // Hover shows it; a press pins it under the row, because a phone has
     // no hover and a tooltip cannot be read twice.

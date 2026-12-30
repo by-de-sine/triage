@@ -112,5 +112,5 @@ export function itemMessage(store, item, decisionId = null) {
   if (last && (last.action === 'wake' || last.action === 'reopen') && (!decision || last.ts >= decision.ts)) status.push(actedLine({ action: last.action, reason: last.data?.reason, at: last.ts }));
   const newer = decisions.findLast((d) => d.by !== 'wake');
   if (decision && newer && newer.id > decision.id) status.push(sinceLine(newer));
-  return p0Message({ item, decision, event, status });
+  return p0Message({ item, decision, event, status, prepared: store.preparedFor(item.id, decision?.id) });
 }

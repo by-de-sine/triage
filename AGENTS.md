@@ -33,7 +33,8 @@ Instructions for agents working in this repository.
 - **Never point a worktree at a real Home Assistant** (its token is not
   read-only). A real GitLab token or calendar is allowed, but say so in the
   PR.
-- **No model, no opinion in the store** — see
+- **No model, and no opinion that anything ranks or decides by**
+  ([prepared notes](docs/prepare.md) are drawn, never read back) — see
   [CONTRIBUTING.md](CONTRIBUTING.md#the-seams). A change that wants one
   goes to the plan first.
 - **`npm test` before every push, and CI green before anyone reads the

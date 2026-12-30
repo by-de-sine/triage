@@ -96,8 +96,8 @@ function linkLine(links, acted = null) {
  *  It goes in **both** the fallback text, which is what a push shows, and
  *  the first block, which is what Slack parses for the mention itself. */
 const SHAPES = { event: eventMessage };
-export function p0Message({ item, decision, event, acted = null, interactive = true, mention = null, status = [] }) {
-  const m = (SHAPES[item.kind] || threadMessage)({ item, decision, event, acted, interactive, mention });
+export function p0Message({ item, decision, event, acted = null, interactive = true, mention = null, status = [], prepared = null }) {
+  const m = (SHAPES[item.kind] || threadMessage)({ item, decision, event, acted, interactive, mention, prepared: acted ? null : prepared });
   // G5: what has happened to the item since the message was written that
   // nobody pressed for — the snooze ended, new activity reopened it, a newer
   // verdict landed. Lines above the buttons, which stay: it is open again.
@@ -115,16 +115,33 @@ export const sinceLine = (d) => `since: ${d.tier ? `\`${d.tier}\` ` : ''}${esc(d
  *  is the notification you least want. */
 const cc = (mention, acted) => (mention && !acted ? `${mention} ` : '');
 
-function threadMessage({ item, decision, event, acted, interactive = true, mention = null }) {
-  const line = event?.body ? oneLine(event.body) : null;
+/** What the prepared notes say (plan §19), as plain strings for any shape:
+ *  the likely action and its headline, the reason, what was checked — or,
+ *  with no notes, one line saying why there are none. */
+export function preparedParts(p) {
+  if (!p) return null;
+  if (p.state !== 'done') return { note: p.state === 'failed' ? `no notes: ${p.error}` : 'the notes were not ready in time; they follow if the command finishes' };
+  const lead = p.action ? `${p.updated ? 'Now likely' : 'Likely'}: ${p.action}` : p.updated ? 'Updated' : null;
+  return { lead, headline: p.headline, why: p.why, checked: p.checked?.length ? `Checked: ${p.checked.join(' · ')}` : null, url: p.url || null };
+}
+
+function threadMessage({ item, decision, event, acted, interactive = true, mention = null, prepared = null }) {
+  const notes = preparedParts(prepared);
+  // The notes have read the thread, so they stand in for its first line.
+  const line = !notes?.headline && event?.body ? oneLine(event.body) : null;
   const what = decision?.reason || `${event?.actor || 'someone'} needs you`;
   const at = cc(mention, acted);
-  const text = `${at}${item.title} — ${item.repo} — ${what}${line ? ': ' + line : ''}`;
+  const lead = notes?.headline ? [notes.lead, notes.headline].filter(Boolean).join(' — ') : null;
+  // A push shows the start of the text, so the likely action comes first.
+  const text = `${at}${lead ? `${esc(lead)} — ` : ''}${item.title} — ${item.repo} — ${what}${line ? ': ' + line : ''}`;
   const blocks = [section(`${at}*${link(item)}*\n${esc(item.repo)} · ${esc(what)}`)];
+  if (lead) blocks.push(section(`${notes.lead ? `*${esc(notes.lead)}* — ` : ''}${esc(notes.headline)}${notes.why ? `\n${esc(notes.why)}` : ''}`));
   if (line) blocks.push(section(`> ${esc(line)}`));
-  const open = [{ text: 'Open', url: event?.url || item.url }];
+  if (notes?.checked || notes?.note) blocks.push(context(esc(notes.checked || notes.note)));
+  const links = notes?.url ? [{ text: 'Notes', url: notes.url }] : [];
+  const open = [{ text: 'Open', url: event?.url || item.url }, ...links];
   if (acted || !interactive) blocks.push(linkLine(open, acted));
-  else blocks.push(buttons(item, event?.url || item.url));
+  else blocks.push(buttons(item, event?.url || item.url, links));
   return { text, blocks };
 }
 

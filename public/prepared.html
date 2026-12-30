@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Prepared notes · triage</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script>
+  try { const theme = localStorage.getItem('triage.theme'); if (theme) document.documentElement.dataset.theme = theme; } catch {}
+</script>
+</head>
+<body>
+<header class="mast"><a class="wordmark" href="/">triage</a><nav class="nav" aria-label="Pages"><a href="/">Back to queue</a></nav></header>
+<main class="prepared-page">
+  <h1 id="title">Prepared notes</h1>
+  <p id="about" class="muted" hidden></p>
+  <p id="lead" class="lead" hidden></p>
+  <p id="why" hidden></p>
+  <ul id="checked" hidden></ul>
+  <section id="draft-section" hidden>
+    <h2>Draft reply</h2>
+    <pre id="draft"></pre>
+    <p class="acts"><button id="copy" type="button">Copy the draft</button></p>
+  </section>
+  <section id="notes-section" hidden>
+    <h2>Notes</h2>
+    <pre id="notes"></pre>
+  </section>
+  <p id="status" role="status" aria-live="polite">Loading…</p>
+</main>
+<script src="/prepared.js" type="module"></script>
+</body>
+</html>

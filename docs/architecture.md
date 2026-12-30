@@ -13,7 +13,7 @@ sources/            rules/              deliver/                    act
                      │      and reconcile (a ledger row, chore, task or open issue that is gone)
                      │      and grooming (a thread merged or answered, news faded out — see grooming.md)
                      └── decisions (every verdict, delivered or not)
-                     └── actions ◀── done · snooze · later · mute · open · answer ◀── buttons, page, POST /act
+                     └── actions ◀── done · snooze · later · mute · open · answer · submit · seen ◀── buttons, page, POST /act
 ```
 
 **Source → item → rule → delivery**, with **act** as the one write path
@@ -31,10 +31,16 @@ every surface calls. Those seams are the design, and they stay intact:
   which no runner, rule or delivery code branches on. Delivery picks a
   message's shape from `item.kind`, never `item.source`.
 
-There is **no model** and no seam for one ([plan §13](plan.md)). Triage
-emits deterministic, explainable structure; it never ingests an opinion.
+There is **no model** in triage ([plan §13](plan.md)). Triage
+emits deterministic, explainable structure; it never decides by an opinion.
 The only write path is the actions through `act()`, because an action is a
 fact about what you did, not a judgement about what you should do.
+
+One optional thing sits beside delivery: `lib/prepare.js` runs [a command of
+yours](prepare.md) before a pull request's message goes out and keeps its
+answer in `preparations`. That answer is a program's opinion, so it is walled
+off: only the message shapes and the page read the table, never a rule, the
+ranker, a report or a state change ([plan §19](plan.md)).
 
 ## Source
 
@@ -50,6 +56,7 @@ fact about what you did, not a judgement about what you should do.
 | `recheck(ctx)` | | the far end's present word on `ctx.items`, the open items the runner picked, as batches like a poll's ([grooming](grooming.md#recheck)) |
 | `describeCursor(state)` | | how the cursor is shown in `/api/sources` (never a secret) |
 | `time(item, { rules })` | | which time curve ranks this item (`waiting`, `fading`, `spike`, `flat`) — decided from the rules that fired |
+| `vouch(item)` | | why this item's author is known there — has landed work before — or null. What may be [prepared](prepare.md) without you asking; a source without it has nothing prepared |
 | `project(item)` | | which project the item belongs to, for [interrupt preferences](interrupts.md#making-it-yours) and, unless `theme` says otherwise, [the board](board.md#themes) |
 | `theme(item)` | | which theme the item sits under on the board, when that is not its project: a ledger handoff's project, a team question's organization |
 | `whoami(ctx)` | | who you are on this source, resolved at boot — or, when the far end was down then, before the first poll that gets an answer — so `me` in a rule is right per source |
@@ -157,6 +164,7 @@ SQLite in WAL mode, at `TRIAGE_DB` (default
 | `decisions` | every verdict: rule, tier, reason, the whole `matches` set, `event_ids`, what delivery did, and `by` (`rule`, or `wake`) |
 | `actions` | everything done to an item, by whom — you, `system` (a wake, an expiry) or `source:<name>` (resolved there) |
 | `theme_actions` | what you said about a whole theme on the board: `park` (with an optional `until`) and `unpark`. The latest row per theme holds |
+| `preparations` | what a command was asked to look at and what it answered: `queued`, `running`, `done`, `failed`, `dropped`. `preparation_runs` has a row per time it was started, for the daily limit |
 | `deliveries` | which message carries which item: `sent`, `held`, `dropped`; `message_ts` is Slack's id (null from a webhook, which returns none); `thread_ts` marks a follow-up replied into the item's DM |
 | `cursors`, `source_runs` | per-source cursor and read health |
 
