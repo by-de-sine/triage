@@ -29,6 +29,7 @@ test('the line a message quotes is the first prose, not the form around it', () 
   // address in angle brackets are text, not markup.
   assert.equal(excerpt('Context.\n~~~~text\n~~~\n~~~~\nFixes the race.'), 'Context. Fixes the race.');
   assert.equal(excerpt('Before.\n```\nnever closed'), 'Before.');
+  assert.equal(excerpt('Context.\n```inline```\nFixes the race.\n```js title\nx\n```\nDone.'), 'Context. ```inline``` Fixes the race. Done.');
   assert.equal(excerpt('Call `__init__` before **use**, see <https://x.example/a> or <ops@example.com>.<br>'), 'Call `__init__` before use, see https://x.example/a or ops@example.com.');
   // Every shape quotes it.
   const event = { kind: 'opened', actor: 'bob', ts: '2026-09-12T16:00:00Z', url: 'https://x/1', body };
