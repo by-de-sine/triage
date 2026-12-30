@@ -62,7 +62,7 @@ for every source** rather than naming one. That is how every optional
 member of the source contract arrived — `due` and `describeCursor` for the
 calendar, `time` for ranking, `reconcile` and `governs` for state-shaped
 sources, `settled` and `recheck` for grooming, `project` for interrupt preferences, `theme` for the board, `whoami` and `mark` for a
-second forge — each a map built at boot from the registered sources. The
+second forge, `vouch` for prepared notes — each a map built at boot from the registered sources. The
 test a change has to pass: nothing in `lib/` outside an API client says the
 new thing's name.
 
@@ -132,7 +132,7 @@ an instance starts with only what its own file says — usually GitHub, with
 the token `gh` holds.
 
 Each source has a `fake` mode, and one source at a time is usually what a
-change wants (`TRIAGE_DEMO=1` turns on all six):
+change wants (`TRIAGE_DEMO=1` turns them all on):
 
 | Source | To exercise it | Notes |
 |---|---|---|
@@ -141,6 +141,7 @@ change wants (`TRIAGE_DEMO=1` turns on all six):
 | Calendar | `TRIAGE_CALENDAR=fake`, or `TRIAGE_CALENDAR_FILE` naming a `.ics` you edit between polls | read-only whatever you point it at |
 | Ledger | `TRIAGE_LEDGER` naming a queue file | read-only; the real file is safe |
 | Home Assistant | `TRIAGE_HA=fake` | never a real Home Assistant: its token is not read-only |
+| Team questions | `TRIAGE_QUESTIONS=fake` | a real one writes your answers to the organization Project |
 | CRM | `TRIAGE_CRM=fake` (the interrupt arrives on the second read), or a real read-only key | a real key is safe, but use a fresh store — see [crm.md](docs/sources/crm.md#who-is-not-you) |
 
 `POST /api/sources/<name>/run` polls now and answers with what was decided.

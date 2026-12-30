@@ -18,7 +18,8 @@ read it.
 
 ## What is prepared
 
-All of these, or the usual message goes out at once:
+A pull request is prepared when all of these hold; otherwise the usual
+message goes out at once:
 
 - the verdict is somebody asking for a review (`new_pull_request`,
   `review_requested`) and it [interrupts](interrupts.md);
@@ -34,14 +35,18 @@ All of these, or the usual message goes out at once:
 
 The message waits for the notes, `TRIAGE_PREPARE_HOLD_MIN` at most. If the
 command fails, the usual message goes at once with a line saying why. If it
-is late, the usual message goes and the notes follow in a second one. The
+is late, the usual message goes and the notes follow in a second one (or, in
+the Slack app within the [coalesce window](interrupts.md), on the same one).
+Anything else about the pull request that would interrupt meanwhile waits
+too, and is told in that one message. The
 quiet window still applies, so what arrives at night is ready by morning.
 
 New commits queue another look once they have stopped for half an hour,
 three runs per pull request in all. You are told only when the likely
 action has changed; the page always has the newest.
 
-One command runs at a time. A restart in the middle runs it again.
+One command runs at a time. A restart in the middle runs it again,
+twice at most.
 
 ## The command
 
@@ -67,10 +72,11 @@ One executable, no arguments, no shell. It gets a request on stdin:
 | `draft` | a reply you could send, with a button to copy it |
 
 Longer values are cut. A non-zero exit, a timeout or anything that is not
-that object is a failure, and the last line of stderr is the reason you see.
+that object is a failure, and the message says which; for a non-zero exit it
+quotes the last line of stderr.
 
-It runs as you, with `PATH`, `HOME`, the locale and the `XDG_*` variables
-and **nothing else of triage's environment** — no token, no webhook. What it
+It runs as you, with `PATH`, `HOME`, your user name and shell, the locale and
+time zone, `TMPDIR` and the `XDG_*` variables, and **nothing else of triage's environment** — no token, no webhook. What it
 may do with your own logins, and with a stranger's text and code, is up to
 the command: see [SECURITY.md](../SECURITY.md#the-command-that-prepares-notes).
 

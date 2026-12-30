@@ -120,7 +120,7 @@ const cc = (mention, acted) => (mention && !acted ? `${mention} ` : '');
  *  with no notes, one line saying why there are none. */
 export function preparedParts(p) {
   if (!p) return null;
-  if (p.state !== 'done') return { note: p.state === 'failed' ? `no notes: ${p.error}` : 'the notes are still being prepared and will follow' };
+  if (p.state !== 'done') return { note: p.state === 'failed' ? `no notes: ${p.error}` : 'the notes were not ready in time; they follow if the command finishes' };
   const lead = p.action ? `${p.updated ? 'Now likely' : 'Likely'}: ${p.action}` : p.updated ? 'Updated' : null;
   return { lead, headline: p.headline, why: p.why, checked: p.checked?.length ? `Checked: ${p.checked.join(' · ')}` : null, url: p.url || null };
 }
@@ -133,7 +133,7 @@ function threadMessage({ item, decision, event, acted, interactive = true, menti
   const at = cc(mention, acted);
   const lead = notes?.headline ? [notes.lead, notes.headline].filter(Boolean).join(' — ') : null;
   // A push shows the start of the text, so the likely action comes first.
-  const text = `${at}${lead ? `${lead} — ` : ''}${item.title} — ${item.repo} — ${what}${line ? ': ' + line : ''}`;
+  const text = `${at}${lead ? `${esc(lead)} — ` : ''}${item.title} — ${item.repo} — ${what}${line ? ': ' + line : ''}`;
   const blocks = [section(`${at}*${link(item)}*\n${esc(item.repo)} · ${esc(what)}`)];
   if (lead) blocks.push(section(`${notes.lead ? `*${esc(notes.lead)}* — ` : ''}${esc(notes.headline)}${notes.why ? `\n${esc(notes.why)}` : ''}`));
   if (line) blocks.push(section(`> ${esc(line)}`));

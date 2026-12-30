@@ -31,8 +31,9 @@ file, not the process:
   `notifications` scope, GitLab's `read_api` (plus `api` only if Done is to
   mark a todo done), a read-only CRM key, a calendar feed URL. The writes
   the tree makes are listed in each source's page under `docs/sources/`:
-  Done marks a thread read, a todo done or a chore ticked, and that is
-  all. Home Assistant's token is the one that is not read-only, which is
+  Done marks a thread read, a todo done or a chore ticked, submitting a
+  [team question](docs/sources/team-questions.md) saves your answers as a
+  draft in its Project, and that is all. Home Assistant's token is the one that is not read-only, which is
   why no development instance is ever pointed at a real one
   ([AGENTS.md](AGENTS.md)).
 - **The page binds to `127.0.0.1` and has no authentication of its own.**
@@ -42,10 +43,10 @@ file, not the process:
 - **What leaves the box** is one HTTP POST per interrupt to the webhook you
   configured, or a Socket Mode connection the Slack app opens outbound.
   The message carries the item's title, link and the rule that fired, any
-  [prepared notes](docs/prepare.md)' summary, and
+  [prepared notes](docs/prepare.md) in short, and
   the one line that says why — a comment's first line, a meeting's
-  location and guests; the generic shape also carries the item's data and
-  the event's body cut at 600 characters, because the endpoint is yours
+  location and guests; the generic shape also carries the item's data,
+  the event's body cut at 600 characters and the prepared notes whole, because the endpoint is yours
   to render. That is private work, so it goes only to the endpoint you
   named, over https unless the endpoint is loopback, and never follows a
   redirect. Nothing from your `.env` is ever in it. The board's task page

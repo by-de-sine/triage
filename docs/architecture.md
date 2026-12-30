@@ -13,7 +13,7 @@ sources/            rules/              deliver/                    act
                      │      and reconcile (a ledger row, chore, task or open issue that is gone)
                      │      and grooming (a thread merged or answered, news faded out — see grooming.md)
                      └── decisions (every verdict, delivered or not)
-                     └── actions ◀── done · snooze · later · mute · open · answer ◀── buttons, page, POST /act
+                     └── actions ◀── done · snooze · later · mute · open · answer · submit · seen ◀── buttons, page, POST /act
 ```
 
 **Source → item → rule → delivery**, with **act** as the one write path
@@ -32,7 +32,7 @@ every surface calls. Those seams are the design, and they stay intact:
   message's shape from `item.kind`, never `item.source`.
 
 There is **no model** in triage ([plan §13](plan.md)). Triage
-emits deterministic, explainable structure; it never ingests an opinion.
+emits deterministic, explainable structure; it never decides by an opinion.
 The only write path is the actions through `act()`, because an action is a
 fact about what you did, not a judgement about what you should do.
 

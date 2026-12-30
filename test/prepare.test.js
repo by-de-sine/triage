@@ -11,7 +11,7 @@ import { ingest } from '../lib/pipeline.js';
 import { SlackDelivery } from '../deliver/slack.js';
 import { Preparer, parseResult, runCommand } from '../lib/prepare.js';
 import { prepareConfig, loadConfig } from '../lib/config.js';
-import { discordMessage, genericMessage } from '../deliver/messages.js';
+import { discordMessage, genericMessage, slackMessage } from '../deliver/messages.js';
 import { lists } from '../lib/lists.js';
 import github from '../sources/github.js';
 import rules from '../rules/thread.js';
@@ -52,7 +52,7 @@ test('an eligible pull request waits, and its one message leads with what was fo
   w.tick(3 * MIN); w.calls[0].answer(); await settle();
   assert.equal(w.posts.length, 1);
   const [m] = w.posts;
-  assert.match(m.text, /^Likely: merge — Fixes the <port> overlap — Move ports/);
+  assert.match(m.text, /^Likely: merge — Fixes the &lt;port&gt; overlap — Move ports/);
   assert.match(m.blocks[1].text.text, /\*Likely: merge\* — Fixes the &lt;port&gt; overlap\nCI is green\./);
   assert.match(JSON.stringify(m.blocks), /Checked: diff · CI/);
   assert.match(JSON.stringify(m.blocks), /prepared\.html\?item=1\|Notes/);
@@ -81,7 +81,7 @@ test('past the wait the usual message goes, and the notes follow', async () => {
   w.tick(19 * MIN); await w.deliver.flush(); assert.equal(w.posts.length, 0);
   w.tick(2 * MIN); await w.deliver.flush();
   assert.equal(w.posts.length, 1);
-  assert.match(JSON.stringify(w.posts[0]), /still being prepared/);
+  assert.match(JSON.stringify(w.posts[0]), /not ready in time/);
   w.tick(11 * MIN); w.calls[0].answer(); await settle();
   assert.equal(w.posts.length, 2);
   assert.match(w.posts[1].text, /^Likely: merge/);
@@ -196,6 +196,13 @@ test('the app: the notes are on the DM with its buttons, and stay when it is red
   w.deliver.drawn.clear();
   await w.deliver.redraw(w.store.item(1));
   assert.match(w.posts[1].text, /^Likely: merge/);
+});
+
+test('nothing the command wrote is Slack markup, in the text or the blocks', () => {
+  const evil = '<!channel> <@U9> <https://evil.example|x>';
+  const m = slackMessage({ item: { id: 1, title: 'T', kind: 'pull', repo: 'o/r', url: 'https://x/1' }, decision: { reason: 'r' }, prepared: { state: 'done', action: evil, headline: evil, why: evil, checked: [evil] }, mention: '<@U1>' });
+  assert.match(m.text, /^<@U1> /);
+  assert.doesNotMatch(JSON.stringify(m), /<!channel|<@U9|<https:\/\/evil/);
 });
 
 test('discord and generic carry it too', () => {

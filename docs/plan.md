@@ -132,7 +132,7 @@ needed until milestone 3.
   the unit and the `publish` file live in the host's own configuration
   repository, because the deployment is machine meta-work — the
   one deliberate deviation from the services doctrine, since unlike its other services
-  the code *is* developed. Deploy is `AGENTS.md` §Deploy.
+  the code *is* developed. Deploy is [deploy.md](deploy.md).
 - **CI** *(added 2026-10-28, the repository being public with a second
   reader and open to strangers):* `.github/workflows/ci.yml`, on GitHub's
   runners, GitHub's own actions pinned to commits and nothing else — the
@@ -1734,8 +1734,8 @@ rule (§Deploy) stays as written.
 - **Not an inbox for everything.** A source is something a rule can read
   structure from; a firehose with no `my_role` and no actor is not one
   (§11.2's standing strain).
-- **Not a mind.** §13 is decided: no model, no seam for one, no judgement
-  written into the store from inside or outside.
+- **Not a mind.** §13 is decided: no model, and no judgement that a rule,
+  the rank or a state reads. §19 is the one place somebody else's is shown.
 - **Not a team tool.** Triage is one person's queue. `user` stays a column
   and does not become a login; a second person runs a second instance,
   which is what §12.3's "a second user can arm the ones they want" means,
@@ -1937,7 +1937,7 @@ tab is open and would make every abandoned tab look current.
 - **(d) Parking one effort rather than a whole theme.** *Default: no; the
   task page already pins a task.*
 
-## 19. Prepared notes: a command looks first (2026-12-30)
+## 19. Prepared notes: a command looks first (2026-12-29)
 
 An interrupt about a pull request arrives in a minute and is answered in
 days, because all it says is that there is something to read. The owner's
