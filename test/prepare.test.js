@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
 import { ingest } from '../lib/pipeline.js';
-import { SlackDelivery } from '../deliver/slack.js';
+import { SlackDelivery, parseQuiet } from '../deliver/slack.js';
 import { Preparer, parseResult, runCommand } from '../lib/prepare.js';
 import { prepareConfig, loadConfig } from '../lib/config.js';
 import { discordMessage, genericMessage, slackMessage } from '../deliver/messages.js';
@@ -258,6 +258,25 @@ test('the app: notes that arrive inside the coalesce window are drawn on the DM 
   w.tick(MIN); await w.deliver.flush();
   assert.equal(w.posts.length, 2);
   assert.equal(w.store.lastSent(1).message_ts, '1.0');
+});
+
+test('a newer interrupt held while a message is on its way is still sent — a post, an update or a threaded reply', async () => {
+  for (const [name, mode, gap, fn] of [['post', 'webhook', null, 'post'], ['update', 'app', 1, 'update'], ['reply', 'app', 11, 'postMessage']]) {
+    const w = world({ mode, prepare: { projects: ['x/y'] } });
+    if (gap) { await w.poll(); w.tick(gap * MIN); }
+    const at = w.deliver.client.chat || w.deliver.client, real = at[fn];
+    let release; at[fn] = async (m) => { await new Promise((r) => { release = r; }); return real(m); };
+    const first = w.poll({}, gap ? w.comment('one @alice') : null); await settle();
+    w.deliver.quiet = parseQuiet('17:00-19:00');
+    // Not awaited: a redraw takes its turn behind the update in progress.
+    const second = w.poll({}, w.comment('two @alice')); await settle();
+    at[fn] = real; release(); await first;
+    assert.match((await second).decisions[0].note, /held/, name);
+    const n = w.posts.length;
+    assert.equal(w.store.heldDeliveries().length, 1, name);
+    w.tick(61 * MIN); await w.deliver.flush();
+    assert.ok(w.posts.length > n, name); assert.equal(w.store.heldDeliveries().length, 0, name);
+  }
 });
 
 test('discord and generic carry it too', () => {

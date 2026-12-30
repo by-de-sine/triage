@@ -340,6 +340,14 @@ export class SlackDelivery {
     else this.store.addDelivery({ item_id: item.id, channel: this.channelName, status: 'held', decision_id: decision.id }, now.toISOString());
   }
 
+  /** The held row a message for this decision settles, or null. One that
+   *  was given a newer decision while the message was on its way is still
+   *  owed. */
+  #told(item, decision) {
+    const held = this.store.heldDeliveries().find((d) => d.item_id === item.id);
+    return held && (held.decision_id ?? 0) <= (decision?.id ?? Infinity) ? held : null;
+  }
+
   async send({ item, decision, event }, now) {
     const msg = this.message({ item, decision, event });
     // Coalesce onto the last DM, whatever dropped holds have been recorded
@@ -356,7 +364,7 @@ export class SlackDelivery {
       this.store.updateDelivery(last.id, { message_ts: last.message_ts, status: 'sent', decision_id: decision.id }, now.toISOString());
       // The DM says it now, so a row that was holding it is finished: left
       // held, every flush would redraw the DM and restart its window.
-      const held = this.store.heldDeliveries().find((d) => d.item_id === item.id);
+      const held = this.#told(item, decision);
       if (held) this.store.updateDelivery(held.id, { status: 'dropped', decision_id: decision.id }, now.toISOString());
       this.#homeSoon();
       return { delivered: true, note: `updated ${last.channel} ${last.message_ts} (coalesced)` };
@@ -369,7 +377,7 @@ export class SlackDelivery {
     // the app posts to a DM and gets back the channel and `ts` a later
     // update names.
     const r = this.webhook ? await this.client.post(msg) : await this.client.chat.postMessage({ channel: this.channelName, ...msg, unfurl_links: false });
-    const held = this.store.heldDeliveries().find((d) => d.item_id === item.id) || null;
+    const held = this.#told(item, decision);
     // In app mode a held row was keyed on the user id and the DM it became
     // has its own channel id, which is what a later chat.update must name.
     // In webhook mode both are the literal `webhook` and nothing moves.
@@ -407,7 +415,7 @@ export class SlackDelivery {
     catch (e) { drawn = false; this.log(`slack: ${item.key}: could not redraw ${last.channel} ${last.message_ts} — ${e.data?.error || e.message}`); }
     const nowIso = now.toISOString();
     this.store.updateDelivery(last.id, { message_ts: last.message_ts, status: 'sent', decision_id: decision.id }, nowIso);
-    const held = this.store.heldDeliveries().find((d) => d.item_id === item.id) || null;
+    const held = this.#told(item, decision);
     const row = { channel: r.channel || last.channel, message_ts: r.ts, thread_ts: last.message_ts, status: 'sent', decision_id: decision.id };
     if (held) this.store.updateDelivery(held.id, row, nowIso);
     else this.store.addDelivery({ item_id: item.id, ...row }, nowIso);
