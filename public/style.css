@@ -187,6 +187,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; display: grid
 .why { font-size: 12.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 0 12px; }
 .why .wake { color: var(--copper-2); font-variant-numeric: tabular-nums; }
 .why .wake.due { color: var(--crimson); }
+.why .prepared { color: var(--teal-2); }
 /* The top contributing term, beside the rule's reason — the sentence that
    makes a blended rank explainable at all (plan §11.7 item 2). */
 .why .term { padding: 0; color: var(--ink-3); text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
@@ -424,3 +425,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 40px; display: grid
 .question-actions:has([hidden]) { display: none; }
 .question-actions .primary { text-decoration-color: currentColor; }
 .question-actions button:disabled { opacity: .6; cursor: wait; }
+
+/* ---- prepared notes ----------------------------------------------------- */
+.prepared-page { max-width: 760px; }
+.prepared-page .lead { font: 600 19px/1.3 var(--display); }
+.prepared-page pre { font: 14px/1.55 var(--text); white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 24px; }
+.prepared-page section h2 { padding-top: 18px; border-top: 1px solid var(--rule); font-size: 17px; }

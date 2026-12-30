@@ -26,6 +26,7 @@ npm run demo      # every source on its fake at http://127.0.0.1:3300
 server.js        boot: config, store, the sources that resolve, delivery, the runner, the API
 sources/         one file per source — github, gitlab, calendar, ledger, ha, crm, questions — and health, which watches the others
 rules/           thread.js (both forges), calendar, ledger, ha, crm — ordered, named, each with a claim
+lib/prepare.js   the optional command that looks at a pull request before its message goes out (docs/prepare.md)
 deliver/         slack.js (the guards and the answer on every decision), notify.js (the webhook client),
                  messages.js (the slack / discord / generic shapes), blocks.js (the app's messages and views),
                  handlers.js (the app's buttons, /triage, Home), interrupts.js (what may interrupt, four layers)
@@ -107,11 +108,14 @@ nothing in `lib/` or `deliver/` says the new source's name. If the seam
 does not offer what you need, widen it for every source — a new optional
 member of the contract — rather than branching on yours.
 
-**There is no model here, and no seam for one** ([plan §13](docs/plan.md#13-the-reframe-that-removes-the-model-triage-is-a-source-not-a-mind)).
+**There is no model here** ([plan §13](docs/plan.md#13-the-reframe-that-removes-the-model-triage-is-a-source-not-a-mind)).
 The rank is the structural terms in `lib/rank.js`; `decisions` is what the
 rules observed; the only write path is `act()`. A change that writes a
 judgement into the store, calls a model, or adds a write path that carries
-an opinion goes to the plan first.
+an opinion goes to the plan first. The one place a program's opinion is kept
+is [prepared notes](docs/prepare.md): from a command the owner names, in a
+table only the messages and the page read. Everything has to work with it
+off.
 
 ## Running an instance
 
@@ -219,6 +223,7 @@ forge and writing nothing. For the calendar, the equivalent is
 | what the demo boots | `demo.test.js` |
 | the runner — ingest, the clock, reconcile, snooze wakes | `pipeline.test.js` |
 | grooming — settled, expire, recheck, the boot retry, the health source | `groom.test.js` |
+| prepared notes — who is eligible, the wait, the command, its answer | `prepare.test.js` |
 | the store | `store.test.js` |
 | the Slack SDKs themselves — a Dependabot bump | `slack-sdk.test.js`: the real packages over a fake Slack, skipped without `node_modules`, required in CI's `install` job |
 

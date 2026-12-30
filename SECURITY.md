@@ -41,7 +41,8 @@ file, not the process:
   hostname ([deploying](docs/deploy.md)). The API never returns a token.
 - **What leaves the box** is one HTTP POST per interrupt to the webhook you
   configured, or a Socket Mode connection the Slack app opens outbound.
-  The message carries the item's title, link and the rule that fired, and
+  The message carries the item's title, link and the rule that fired, any
+  [prepared notes](docs/prepare.md)' summary, and
   the one line that says why — a comment's first line, a meeting's
   location and guests; the generic shape also carries the item's data and
   the event's body cut at 600 characters, because the endpoint is yours
@@ -56,6 +57,24 @@ file, not the process:
   Dependabot keeps them and the pinned CI actions current, and CI's
   `install` job holds a bump to the contract `deliver/` relies on
   (`test/slack-sdk.test.js`) before a person reads it.
+
+## The command that prepares notes
+
+[Prepared notes](docs/prepare.md) are off unless you name a command. When
+you do, that command runs on your machine, as you, because somebody else
+opened a pull request:
+
+- **Triage narrows who can cause a run** — listed projects, authors the
+  forge says have landed work there, a daily limit — and hands the command
+  the pull request's coordinates and none of triage's credentials.
+- **It does not sandbox the command.** `HOME` is yours, so anything the
+  command runs can use your logins. Having landed one pull request is a
+  reason to spend effort on somebody's next one; it does not make its text
+  or its code safe. A command that only reads needs no more than that; one
+  that builds or tests the change is running a contributor's code, and
+  where it does so is your decision.
+- **What it prints is treated as untrusted**: clipped, escaped in Slack,
+  allowed to mention nobody, and written to the page as text, not markup.
 
 ## What a contributor can reach
 

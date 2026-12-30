@@ -1937,6 +1937,40 @@ tab is open and would make every abandoned tab look current.
 - **(d) Parking one effort rather than a whole theme.** *Default: no; the
   task page already pins a task.*
 
+## 19. Prepared notes: a command looks first (2026-12-30)
+
+An interrupt about a pull request arrives in a minute and is answered in
+days, because all it says is that there is something to read. The owner's
+call: let something read it first, and say what will probably be done.
+
+**This amends §13, narrowly.** §13 took the model out because a per-item
+sentence restated the rule and because an opinion in the store would end up
+in the order. Neither is reopened:
+
+1. **Triage still calls no model.** It runs a command it was told to run
+   and has no idea what is inside. No provider, key, prompt or dependency.
+2. **The answer is drawn and never read.** It lives in its own table; no
+   rule, term, report or state change looks at it. §13.3's property — the
+   rank is structural — holds unchanged.
+3. **Off is the whole product.** Unset, no code path differs.
+
+What is different from M2 is the evidence: that model saw one comment, and
+this command may read the diff, the discussion and the checks.
+
+**Landed work is the line for spending effort**, the one GitHub draws for
+running a fork's checks unasked. It is a source's to answer (`vouch`), so
+nothing in `lib/` knows what a contributor is on any forge.
+
+**The message waits, at most twenty minutes.** Two messages about one thing
+is worse than one a little later, for an event answered in days. The wait
+is a held delivery row like any other, so a restart, a press and the quiet
+window already treat it correctly.
+
+**Not decided here.** *(a)* Preparing on GitLab: needs a merged-count call.
+*(b)* A cooldown across items — after one message, hold the rest for an
+hour and send them together — which is delivery's and needs no command.
+*(c)* Preparing anything but a pull request.
+
 ## Team questions in an organization Project
 
 A quiz and its response each occupy a draft item in one GitHub Project. The source polls the Project because GitHub does not notify a user about a draft assignment or mention. The action path accepts a completed form, rechecks its assignment and revision, then creates the response under the recipient's GitHub identity. The source acknowledges the submission before Triage marks the local question handled. The sender's next poll can interrupt on the new response. See [team questions](sources/team-questions.md) for setup and the two-account acceptance test.

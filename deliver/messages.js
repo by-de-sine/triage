@@ -17,7 +17,7 @@
 // unread badge: Slack and Discord notify on direct messages and mentions
 // by default, so an interrupt that names nobody arrives and reaches no one.
 import { oneLine } from '../lib/util.js';
-import { p0Message, guestLine } from './blocks.js';
+import { p0Message, guestLine, preparedParts } from './blocks.js';
 
 /** The parts every endpoint prints, before any markup: a headline, a
  *  second line (where/when/who), an optional quote and the links. */
@@ -45,8 +45,8 @@ export function plainText(p, { mention = null, whenText = (iso) => iso } = {}) {
 
 /** Slack's `{text, blocks}`, as an incoming webhook takes it: the app's own
  *  message with no act buttons, since nothing would deliver the press. */
-export function slackMessage({ item, decision, event, mention = null }) {
-  return p0Message({ item, decision, event, interactive: false, mention });
+export function slackMessage({ item, decision, event, prepared = null, mention = null }) {
+  return p0Message({ item, decision, event, prepared, interactive: false, mention });
 }
 
 /** What Discord may notify from this message: the configured mention and
@@ -66,21 +66,25 @@ export function discordAllowedMentions(mention) {
 /** Discord's `{content, allowed_mentions}`: markdown, one message, a
  *  mention up front. A link is wrapped in `<…>` so Discord does not
  *  unfurl it. */
-export function discordMessage({ item, decision, event, mention = null }) {
+export function discordMessage({ item, decision, event, prepared = null, mention = null }) {
   const p = parts({ item, decision, event });
+  const n = preparedParts(prepared);
   const when = (iso) => `<t:${Math.floor(Date.parse(iso) / 1000)}:f>`;
   const at = mention ? `${mention} ` : '';
   const bits = [p.when ? when(p.when) : null, p.where].filter(Boolean).join(' · ');
   const lines = [`${at}**${p.title}** — ${p.what}${bits ? `\n${bits}` : ''}`];
-  if (p.quote) lines.push(`> ${p.quote}`);
+  if (n?.headline) lines.push(`${n.lead ? `**${n.lead}** — ` : ''}${n.headline}`, ...[n.why, n.checked].filter(Boolean));
+  else if (p.quote) lines.push(`> ${p.quote}`);
+  if (n?.note) lines.push(n.note);
+  if (n?.url) p.links.push({ text: 'Notes', url: n.url });
   if (p.links.length) lines.push(p.links.map((l) => `[${l.text}](<${l.url}>)`).join(' · '));
-  return { content: lines.join('\n'), allowed_mentions: discordAllowedMentions(mention) };
+  return { content: lines.join('\n').slice(0, 2_000), allowed_mentions: discordAllowedMentions(mention) };
 }
 
 /** A generic JSON endpoint gets the text and the structure both. The body
  *  of the event is cut at 600 characters: a comment is private work, and
  *  a line is what an interrupt is for. */
-export function genericMessage({ item, decision, event, mention = null }) {
+export function genericMessage({ item, decision, event, prepared = null, mention = null }) {
   const p = parts({ item, decision, event });
   return {
     text: plainText(p, { mention }),
@@ -88,6 +92,7 @@ export function genericMessage({ item, decision, event, mention = null }) {
     item: { id: item.id, key: item.key, source: item.source, kind: item.kind, title: item.title, url: item.url, repo: item.repo, tier: item.tier, state: item.state, data: item.data },
     decision: decision ? { id: decision.id, rule: decision.rule, tier: decision.tier, reason: decision.reason } : null,
     event: event ? { kind: event.kind, actor: event.actor, ts: event.ts, url: event.url, body: event.body ? oneLine(event.body, 600) : null } : null,
+    ...(prepared ? { prepared } : {}),
   };
 }
 

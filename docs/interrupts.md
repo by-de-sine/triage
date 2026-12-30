@@ -30,6 +30,7 @@ notify again. See [GitHub](sources/github.md) for upgrade behavior.
 |---|---|
 | **Quiet window** | `TRIAGE_QUIET` (default `23:00-07:00`, in `TRIAGE_TZ`). Interrupts are held and sent when it ends |
 | **Coalescing** | one message per item per `TRIAGE_COALESCE_MIN` (10). The first alarm for an item is never held — it goes the moment the verdict lands, and that opens the window. A second one inside the window is held and sent once, as a follow-up, when the window ends (under the app, the message is updated instead, and a later one is a reply in its thread — below) |
+| **Prepared notes** | off unless configured: an eligible pull request's message waits for [your command's notes](prepare.md), 20 minutes at most |
 | **Age** | an event older than `TRIAGE_DELIVER_MAX_AGE_H` (24) is tiered but not sent, so a first boot does not replay your inbox into Slack |
 | **Acting first** | a held message is dropped if you act on the item before it goes out |
 | **Snooze** | a snooze that wakes as a P0 is always sent — you asked to be interrupted then. One that wakes as anything else goes back in the list |

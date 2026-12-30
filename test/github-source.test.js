@@ -569,3 +569,18 @@ test('through the runner: with no repositories the source is the inbox alone, an
   assert.equal(store.items({ user: ME, source: 'github' }).length, 3);
   assert.ok(!logs.some((m) => /reconcile/.test(m)));
 });
+
+test('a pull request carries its newest commit and what its author is to the repository, from the inbox and a recheck alike; vouch reads them', async () => {
+  const rt = routes();
+  rt['/repos/o/r/pulls/1'] = { ...pull({ repo: 'o/r', number: 1, title: 'A PR', author: 'bob', created_at: '2026-09-01T00:00:00Z' }), head: { sha: 'abc' }, author_association: 'CONTRIBUTOR' };
+  const api = fakeApi(rt);
+  const { item } = (await github.poll({ api, cursor: null, me: ME, now: new Date('2026-09-02T03:00:00Z') })).batches[0];
+  assert.equal(item.data.head, 'abc');
+  assert.equal(github.vouch(item), 'bob has landed work here before');
+  rt['/repos/o/r/pulls/1'].head = { sha: 'def' };
+  const again = (await github.recheck({ api, items: [item], me: ME })).batches[0].item;
+  assert.equal(again.data.head, 'def');
+  assert.ok(github.vouch(again));
+  for (const association of ['NONE', 'FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'MANNEQUIN', undefined]) assert.equal(github.vouch({ data: { author: 'bob', association } }), null);
+  assert.equal(github.vouch({ data: { author: 'dependabot[bot]', association: 'CONTRIBUTOR' } }), null);
+});
