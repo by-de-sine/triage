@@ -354,6 +354,10 @@ export class SlackDelivery {
       await this.#serial(item.id, () => this.client.chat.update({ channel: last.channel, ts: last.message_ts, ...body }));
       this.drawn.delete(`${last.channel} ${last.message_ts}`);
       this.store.updateDelivery(last.id, { message_ts: last.message_ts, status: 'sent', decision_id: decision.id }, now.toISOString());
+      // The DM says it now, so a row that was holding it is finished: left
+      // held, every flush would redraw the DM and restart its window.
+      const held = this.store.heldDeliveries().find((d) => d.item_id === item.id);
+      if (held) this.store.updateDelivery(held.id, { status: 'dropped', decision_id: decision.id }, now.toISOString());
       this.#homeSoon();
       return { delivered: true, note: `updated ${last.channel} ${last.message_ts} (coalesced)` };
     }
@@ -521,20 +525,25 @@ export class SlackDelivery {
   /** A preparation finished (plan §19). The message that was waiting for it
    *  goes out now; when none was — it had gone ahead, or this is a later
    *  run — `tell` says whether the notes are worth one of their own. */
-  async prepared({ itemId, preparationId, tell }) {
-    const item = this.store.item(itemId);
-    if (tell && item?.state === 'open' && !this.store.heldDeliveries().some((d) => d.item_id === itemId)) {
-      const decision = this.store.decisionsFor(itemId).find((d) => d.id === this.store.preparation(preparationId).decision_id);
-      if (decision) this.#hold(item, decision, this.now());
-    }
-    return this.flush();
+  prepared({ itemId, preparationId, tell }) {
+    // Asked in the flush's turn: a row being sent this moment, without the
+    // notes, still reads as held.
+    return this.#turn(() => {
+      const item = this.store.item(itemId);
+      if (tell && item?.state === 'open' && !this.store.heldDeliveries().some((d) => d.item_id === itemId)) {
+        const decision = this.store.decisionsFor(itemId).find((d) => d.id === this.store.preparation(preparationId).decision_id);
+        if (decision) this.#hold(item, decision, this.now());
+      }
+      return this.#flush();
+    });
   }
 
   /** Send what the quiet window held, once it is over. One message per item.
    *  One flush at a time: the minute's and a finished preparation's would
    *  otherwise both send the same held row. */
-  flush() {
-    const next = this.flushing.catch(() => {}).then(() => this.#flush());
+  flush() { return this.#turn(() => this.#flush()); }
+  #turn(fn) {
+    const next = this.flushing.catch(() => {}).then(fn);
     this.flushing = next;
     return next;
   }
@@ -559,6 +568,7 @@ export class SlackDelivery {
       const decision = this.store.decisionsFor(d.item_id).find((x) => x.id === d.decision_id) || this.store.lastDecision(d.item_id);
       const events = this.store.events(d.item_id);
       const event = events.filter((e) => decision?.event_ids.includes(e.id)).at(-1) || events.at(-1);
+      if (this.store.preparedFor(d.item_id, decision?.id)) why = ' (after preparing)';
       try {
         const r = await this.send({ item, decision, event }, now);
         if (decision) this.store.markDelivered(decision.id, true, r.note + why);

@@ -58,6 +58,7 @@ test('an eligible pull request waits, and its one message leads with what was fo
   assert.match(JSON.stringify(m.blocks), /prepared\.html\?item=1\|Notes/);
   assert.doesNotMatch(JSON.stringify(m), /the first line/);
   assert.equal(w.store.decisionsFor(1)[0].delivered, true);
+  assert.match(w.store.decisionsFor(1)[0].note, /after preparing/);
   // The tier, the rank and the state never see it.
   assert.equal(w.store.item(1).tier, 'P0');
   assert.equal(lists(w.store, { user: 'alice' }).groups[0].items[0].prepared.action, 'merge');
@@ -187,6 +188,48 @@ test('two flushes at once send a held message once', async () => {
   assert.equal(w.posts.length, 1);
 });
 
+test('notes that arrive while the late message is still being posted are not lost', async () => {
+  const w = world();
+  await w.poll(); await settle();
+  let release; const post = w.deliver.client.post;
+  w.deliver.client.post = async (m) => { await new Promise((r) => { release = r; }); return post(m); };
+  w.tick(21 * MIN);
+  const sending = w.deliver.flush(); await settle();
+  w.calls[0].answer(); await settle();
+  w.deliver.client.post = post; release(); await sending; await settle();
+  assert.equal(w.posts.length, 1); assert.match(JSON.stringify(w.posts[0]), /not ready in time/);
+  w.tick(11 * MIN); await w.deliver.flush();
+  assert.equal(w.posts.length, 2); assert.match(w.posts[1].text, /^Likely: merge/);
+});
+
+test('a run queued before the project left the list, or before it became a draft, is dropped and the usual message goes', async () => {
+  for (const change of [(w) => w.preparer.projects.clear(), (w) => w.poll({ draft: true }, [])]) {
+    const w = world();
+    w.preparer.stopped = true; await w.poll(); await settle();
+    await change(w); w.preparer.stopped = false; w.preparer.pump(); await w.deliver.flush();
+    assert.equal(w.calls.length, 0); assert.equal(w.store.preparations()[0].state, 'dropped');
+    assert.equal(w.posts.length, 1); assert.match(w.posts[0].text, /^Move ports/);
+  }
+});
+
+test('a due follow-up whose head has moved waits out the new commits, even when another run finishing starts the queue', async () => {
+  const w = world();
+  await w.poll(); await settle(); w.calls[0].answer(); await settle();
+  w.tick(MIN); await w.poll({ head: 'bbb' }, []); await w.preparer.scan();
+  w.tick(31 * MIN); await w.poll({ head: 'ccc' }, []); w.preparer.pump(); await settle();
+  assert.equal(w.calls.length, 1);
+  w.tick(31 * MIN); w.preparer.pump(); await settle();
+  assert.equal(w.calls.at(-1).input.item.head, 'ccc');
+});
+
+test('a run repeated after a restart counts against the day', async () => {
+  const w = world({ prepare: { perDay: 2 } });
+  await w.poll(); await settle(); await w.preparer.stop();
+  const p = w.make(); p.start({ deliver: w.deliver }); await settle();
+  assert.equal(w.store.preparationsStarted(new Date(T0 - 1).toISOString()), 2);
+  await p.stop();
+});
+
 test('the app: the notes are on the DM with its buttons, and stay when it is redrawn', async () => {
   const w = world({ mode: 'app' });
   await w.poll(); await settle(); w.calls[0].answer(); await settle();
@@ -203,6 +246,18 @@ test('nothing the command wrote is Slack markup, in the text or the blocks', () 
   const m = slackMessage({ item: { id: 1, title: 'T', kind: 'pull', repo: 'o/r', url: 'https://x/1' }, decision: { reason: 'r' }, prepared: { state: 'done', action: evil, headline: evil, why: evil, checked: [evil] }, mention: '<@U1>' });
   assert.match(m.text, /^<@U1> /);
   assert.doesNotMatch(JSON.stringify(m), /<!channel|<@U9|<https:\/\/evil/);
+});
+
+test('the app: notes that arrive inside the coalesce window are drawn on the DM once, not on every flush', async () => {
+  const w = world({ mode: 'app', prepare: { holdMs: 0 } });
+  await w.poll(); await settle();
+  assert.equal(w.posts.length, 1);
+  w.tick(2 * MIN); w.calls[0].answer(); await settle();
+  assert.equal(w.posts.length, 2); assert.equal(w.posts[1].update, true); assert.match(w.posts[1].text, /^Likely: merge/);
+  assert.equal(w.store.heldDeliveries().length, 0);
+  w.tick(MIN); await w.deliver.flush();
+  assert.equal(w.posts.length, 2);
+  assert.equal(w.store.lastSent(1).message_ts, '1.0');
 });
 
 test('discord and generic carry it too', () => {
@@ -238,6 +293,6 @@ test('configuration: off unless named, and every half-answer is refused', () => 
   assert.equal(prepareConfig({}), null);
   const ok = { TRIAGE_PREPARE_COMMAND: '/bin/x', TRIAGE_PREPARE_PROJECTS: 'a/b, c/d' };
   assert.deepEqual(prepareConfig(ok), { command: '/bin/x', projects: ['a/b', 'c/d'], holdMs: 20 * MIN, timeoutMs: 45 * MIN, perDay: 10, pageUrl: null });
-  for (const bad of [{ TRIAGE_PREPARE_COMMAND: '/bin/x' }, { TRIAGE_PREPARE_PROJECTS: 'a/b' }, { ...ok, TRIAGE_PREPARE_COMMAND: 'x --y' }, { ...ok, TRIAGE_PREPARE_PROJECTS: 'nope' }, { ...ok, TRIAGE_PREPARE_HOLD_MIN: 'soon' }, { ...ok, TRIAGE_PREPARE_PER_DAY: '0' }, { ...ok, TRIAGE_URL: 'ftp://x' }]) assert.throws(() => prepareConfig(bad), /TRIAGE_/);
+  for (const bad of [{ TRIAGE_PREPARE_COMMAND: '/bin/x' }, { TRIAGE_PREPARE_PROJECTS: 'a/b' }, { ...ok, TRIAGE_PREPARE_COMMAND: 'x --y' }, { ...ok, TRIAGE_PREPARE_PROJECTS: 'nope' }, { ...ok, TRIAGE_PREPARE_HOLD_MIN: 'soon' }, { ...ok, TRIAGE_PREPARE_PER_DAY: '0' }, { ...ok, TRIAGE_PREPARE_TIMEOUT_MIN: '36000' }, { ...ok, TRIAGE_URL: 'ftp://x' }, { ...ok, TRIAGE_URL: 'https://x/#home' }, { ...ok, TRIAGE_URL: 'https://x/?a=1' }]) assert.throws(() => prepareConfig(bad), /TRIAGE_/);
   assert.equal(loadConfig({ ...ok, TRIAGE_DEMO: '1' }).prepare, null);
 });

@@ -96,6 +96,6 @@ gh pr view "$url" --json additions,deletions,changedFiles \
 | `TRIAGE_PREPARE_COMMAND` | — | the full path of the program. Unset is off |
 | `TRIAGE_PREPARE_PROJECTS` | — | `owner/name`, comma-separated. Required with the command |
 | `TRIAGE_PREPARE_HOLD_MIN` | `20` | how long a message may wait. `0` never waits: the notes always follow |
-| `TRIAGE_PREPARE_TIMEOUT_MIN` | `45` | when the command, and everything it started, is stopped |
-| `TRIAGE_PREPARE_PER_DAY` | `10` | runs in any 24 hours |
+| `TRIAGE_PREPARE_TIMEOUT_MIN` | `45` | when the command, and everything it started, is stopped. A day (`1440`) at most, as for the wait |
+| `TRIAGE_PREPARE_PER_DAY` | `10` | runs in any 24 hours, a run repeated after a restart included |
 | `TRIAGE_URL` | — | where the page is published. With it, the message links to the notes |

@@ -164,7 +164,7 @@ SQLite in WAL mode, at `TRIAGE_DB` (default
 | `decisions` | every verdict: rule, tier, reason, the whole `matches` set, `event_ids`, what delivery did, and `by` (`rule`, or `wake`) |
 | `actions` | everything done to an item, by whom — you, `system` (a wake, an expiry) or `source:<name>` (resolved there) |
 | `theme_actions` | what you said about a whole theme on the board: `park` (with an optional `until`) and `unpark`. The latest row per theme holds |
-| `preparations` | what a command was asked to look at and what it answered: `queued`, `running`, `done`, `failed`, `dropped` |
+| `preparations` | what a command was asked to look at and what it answered: `queued`, `running`, `done`, `failed`, `dropped`. `preparation_runs` has a row per time it was started, for the daily limit |
 | `deliveries` | which message carries which item: `sent`, `held`, `dropped`; `message_ts` is Slack's id (null from a webhook, which returns none); `thread_ts` marks a follow-up replied into the item's DM |
 | `cursors`, `source_runs` | per-source cursor and read health |
 
