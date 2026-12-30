@@ -18,7 +18,7 @@
 // this box):
 //
 //   the interrupt   one DM per item to SLACK_USER_ID within a minute: title,
-//        repo, who did what, one line of the comment, Open · Done · Snooze
+//        repo, who did what, the first prose of the comment, Open · Done · Snooze
 //        1h · Snooze 1d · Later · Mute thread. Which verdicts interrupt is
 //        deliver/interrupts.js — a rule list, per source, not a tier.
 //   the item's message   (G5, plan §16.5) that DM is where the item lives

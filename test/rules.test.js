@@ -42,6 +42,17 @@ test('P0: a direct @mention, but not a substring or your own', () => {
   assert.equal(run(item(), [ev('opened', 'ann', '2026-09-01T00:00:00Z', { body: '@Alice please look' })], 1).rule, 'direct_mention');
 });
 
+test('a mention in the text that opens a thread says the thread is new; in a comment it is only a mention', () => {
+  const opened = (kind, data = {}) => run(item({ kind, data }), [ev('opened', 'ann', '2026-09-01T00:00:00Z', { body: 'as @alice suggested' })], 1).reason;
+  assert.equal(opened('pull'), 'ann opened a pull request and mentioned you');
+  assert.equal(opened('pull', { type: 'MergeRequest' }), 'ann opened a merge request and mentioned you');
+  assert.equal(opened('issue'), 'ann opened an issue and mentioned you');
+  assert.equal(run(item(), [ev('comment', 'ann', '2026-09-01T00:00:00Z', { body: 'cc @alice' })], 1).reason, 'ann mentioned you');
+  // Two people at once: who opened it is no longer the whole of it.
+  const both = [ev('opened', 'ann', '2026-09-01T00:00:00Z', { body: 'for @alice' }), ev('comment', 'bob', '2026-09-01T00:01:00Z', { body: '@alice too' })];
+  assert.equal(run(item(), both, 2).reason, 'ann, bob mentioned you');
+});
+
 test('P0: review requested by a human; not by a bot', () => {
   assert.equal(run(item({ my_role: 'review_requested' }), [ev('review_request', 'ann', '2026-09-01T00:00:00Z', { data: { by_bot: false } })], 1).rule, 'review_requested');
   assert.equal(run(item({ my_role: 'review_requested' }), [ev('review_request', 'dependabot[bot]', '2026-09-01T00:00:00Z', { data: { by_bot: true } })], 1).rule, 'bot_only');

@@ -1,7 +1,7 @@
 // messages.js — what an interrupt looks like on each kind of webhook, as
 // pure functions of store data (plan §16, G2). **`item.kind` decides the
-// layout, never `item.source`**: a thread shows its repo and one line of
-// the comment; a meeting shows when it starts, where, who is coming and a
+// layout, never `item.source`**: a thread shows its repo and the first
+// prose of the comment; a meeting shows when it starts, where, who is coming and a
 // Join link. A source that emits something thread-shaped gets the thread
 // layout for free.
 //
@@ -16,7 +16,7 @@
 // `mention` is what makes a channel message a notification rather than an
 // unread badge: Slack and Discord notify on direct messages and mentions
 // by default, so an interrupt that names nobody arrives and reaches no one.
-import { oneLine } from '../lib/util.js';
+import { excerpt } from '../lib/util.js';
 import { p0Message, guestLine, preparedParts } from './blocks.js';
 
 /** The parts every endpoint prints, before any markup: a headline, a
@@ -30,7 +30,7 @@ export function parts({ item, decision, event }) {
     const links = [...(d.join ? [{ text: 'Join', url: d.join }] : []), ...(item.url ? [{ text: 'Open', url: item.url }] : [])];
     return { title: item.title, what, where, when: d.start || null, quote: null, links, url: d.join || item.url || null };
   }
-  const line = event?.body ? oneLine(event.body) : null;
+  const line = event?.body ? excerpt(event.body) : null;
   const url = event?.url || item.url || null;
   return { title: item.title, what, where: item.repo || item.source, when: null, quote: line, links: url ? [{ text: 'Open', url }] : [], url };
 }
@@ -82,8 +82,8 @@ export function discordMessage({ item, decision, event, prepared = null, mention
 }
 
 /** A generic JSON endpoint gets the text and the structure both. The body
- *  of the event is cut at 600 characters: a comment is private work, and
- *  a line is what an interrupt is for. */
+ *  of the event is its first prose, cut at 600 characters: a comment is
+ *  private work, and a line is what an interrupt is for. */
 export function genericMessage({ item, decision, event, prepared = null, mention = null }) {
   const p = parts({ item, decision, event });
   return {
@@ -91,7 +91,7 @@ export function genericMessage({ item, decision, event, prepared = null, mention
     mention,
     item: { id: item.id, key: item.key, source: item.source, kind: item.kind, title: item.title, url: item.url, repo: item.repo, tier: item.tier, state: item.state, data: item.data },
     decision: decision ? { id: decision.id, rule: decision.rule, tier: decision.tier, reason: decision.reason } : null,
-    event: event ? { kind: event.kind, actor: event.actor, ts: event.ts, url: event.url, body: event.body ? oneLine(event.body, 600) : null } : null,
+    event: event ? { kind: event.kind, actor: event.actor, ts: event.ts, url: event.url, body: event.body ? excerpt(event.body, 600) : null } : null,
     ...(prepared ? { prepared } : {}),
   };
 }

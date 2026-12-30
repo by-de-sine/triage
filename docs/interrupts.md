@@ -85,7 +85,7 @@ comments say which token is which), then set `SLACK_BOT_TOKEN`,
 `SLACK_APP_TOKEN` and `SLACK_USER_ID`, and `npm ci` for the two Slack
 packages.
 
-One DM per item: title, repository, who did what, one line of the
+One DM per item: title, repository, who did what, the first prose of the
 comment, and **Open · Done · Snooze 1h · Snooze 1d · Later · Mute thread**.
 A meeting's DM is its title, start, place and guests, with **Join** first.
 

@@ -76,6 +76,17 @@ test('who and what is not prepared: a new author, a bot, a draft, another projec
   assert.equal(w.posts.length, 1); assert.equal(w.calls.length, 0);
 });
 
+test('a pull request whose text names you is prepared all the same: the mention is the verdict, the request is still there', async () => {
+  const w = world();
+  const out = await w.poll({}, [{ key: 'opened:1', ts: new Date(T0).toISOString(), kind: 'opened', actor: 'bob', body: 'The follow-up @alice suggested.', url: null, data: {} }]);
+  assert.equal(out.decisions[0].rule, 'direct_mention');
+  assert.match(out.decisions[0].note, /held: being prepared/);
+  await settle();
+  w.calls[0].answer(); await settle();
+  assert.equal(w.posts.length, 1);
+  assert.match(w.posts[0].text, /^Likely: merge.*bob opened a pull request and mentioned you/);
+});
+
 test('past the wait the usual message goes, and the notes follow', async () => {
   const w = world();
   await w.poll(); await settle();
