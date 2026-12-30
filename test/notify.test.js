@@ -7,10 +7,32 @@ import { SlackDelivery } from '../deliver/slack.js';
 import { webhookClient, webhookHost, inferMode, parseMention, isLoopback } from '../deliver/notify.js';
 import { slackMessage, discordMessage, genericMessage, discordAllowedMentions, parts, plainText } from '../deliver/messages.js';
 import { p0Message } from '../deliver/blocks.js';
+import { excerpt } from '../lib/util.js';
 import { fakeWebhook } from './fake-webhook.js';
 
 const item = { id: 1, source: 'github', key: 'o/r#1', kind: 'pull', title: 'Fix <the> thing', url: 'https://github.com/o/r/pull/1', repo: 'o/r', tier: 'P0', state: 'open', data: { number: 1 } };
 const decision = { id: 5, rule: 'direct_mention', tier: 'P0', reason: 'bob mentioned you' };
+
+test('the line a message quotes is the first prose, not the form around it', () => {
+  const body = ['> [!NOTE]', '> **AI-assisted change.** Written with the help of AI.', '> Please review it as you would any other change.', '',
+    '<!-- a template comment -->', '## What shipped', '', '![badge](https://x/b.svg) <img src="https://x/y.png">', '---',
+    'The follow-up **@alice** suggested in [#379](https://x/379). It `works`.', '', '```js', 'const hidden = 1;', '```',
+    '| a | b |', '|---|---|', '- [x] Backend: `npm test`', '> quoted by hand', '', '🤖 Generated with [Claude Code](https://claude.com/claude-code)'].join('\n');
+  assert.equal(excerpt(body), 'The follow-up @alice suggested in #379. It `works`. Backend: `npm test` quoted by hand');
+  // Cut on a word, with room for a sentence or two.
+  const long = excerpt(`${'word '.repeat(100)}`);
+  assert.ok(long.length <= 280 && long.endsWith('word…'), long);
+  // Text that is all form is still a line; nothing at all is nothing.
+  assert.equal(excerpt('## Summary\n\n> [!WARNING]\n> draft'), '## Summary > [!WARNING] > draft');
+  assert.equal(excerpt(null), '');
+  // Every shape quotes it.
+  const event = { kind: 'opened', actor: 'bob', ts: '2026-09-12T16:00:00Z', url: 'https://x/1', body };
+  const it = { id: 1, key: 'o/r#1', source: 'github', kind: 'pull', title: 'T', url: 'https://x/1', repo: 'o/r' };
+  for (const m of [slackMessage({ item: it, decision, event }), discordMessage({ item: it, decision, event }), genericMessage({ item: it, decision, event })]) {
+    assert.match(JSON.stringify(m), /The follow-up @alice suggested/);
+    assert.doesNotMatch(JSON.stringify(m), /AI-assisted|What shipped|hidden|Generated with/);
+  }
+});
 const event = { id: 1, kind: 'comment', actor: 'bob', ts: '2026-09-08T12:00:00Z', body: 'hey @alice\n\nlook at this', url: 'https://github.com/o/r/pull/1#c' };
 const meeting = { id: 2, source: 'calendar', key: 'e1', kind: 'event', title: 'Design review', url: 'https://cal/e1', tier: 'P0', state: 'open', data: { start: '2026-09-08T12:12:00Z', location: 'Room 2', join: 'https://meet/x', attendees: [{ name: 'Alice', self: true }, { name: 'Bob Lee' }, { name: 'carol@example.com' }, { name: 'D' }, { name: 'E' }] } };
 

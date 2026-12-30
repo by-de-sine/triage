@@ -1,7 +1,7 @@
 # Prepared notes
 
-An interrupt about a pull request says who opened it and quotes its first
-line. With a command configured, triage lets that command look first, and
+An interrupt about a pull request says who opened it and quotes the first
+prose of its description. With a command configured, triage lets that command look first, and
 the message leads with what it found:
 
 > **Move ports without the overlap**
@@ -21,8 +21,10 @@ read it.
 A pull request is prepared when all of these hold; otherwise the usual
 message goes out at once:
 
-- the verdict is somebody asking for a review (`new_pull_request`,
-  `review_requested`) and it [interrupts](interrupts.md);
+- the message [interrupts](interrupts.md), and one of the things the rules
+  saw is somebody asking for a review (`new_pull_request`,
+  `review_requested`). It need not be the verdict: a pull request whose
+  description names you is a mention first, and is prepared all the same;
 - the project is in `TRIAGE_PREPARE_PROJECTS`;
 - **the author has landed work there before.** GitHub says so on the pull
   request (`CONTRIBUTOR`, or a collaborator, member or owner). Nothing a

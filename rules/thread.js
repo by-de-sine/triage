@@ -47,7 +47,13 @@ export const rules = [
     name: 'direct_mention', tier: 'P0', claim: 0.9,
     match(item, fresh, { me }) {
       const hits = fresh.filter((e) => talk(e) && human(me)(e) && mentions(e.body, me));
-      return hits.length ? `${who(hits)} mentioned you` : null;
+      if (!hits.length) return null;
+      // A mention in the text that opens a thread is the thread arriving:
+      // "mentioned you" alone would not say there is a new one to read.
+      const opened = hits.find((e) => e.kind === 'opened');
+      const thing = item.kind === 'pull' ? `a ${item.data?.type === 'MergeRequest' ? 'merge' : 'pull'} request` : item.kind === 'issue' ? 'an issue' : null;
+      if (opened && thing && hits.every((e) => sameLogin(e.actor, opened.actor))) return `${opened.actor} opened ${thing} and mentioned you`;
+      return `${who(hits)} mentioned you`;
     },
   },
   {

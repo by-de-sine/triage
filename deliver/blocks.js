@@ -4,7 +4,7 @@
 // can deliver no press), and the list (for /triage and the Home tab). No
 // client, no store, no clock but the one passed in; the tests read these
 // directly.
-import { oneLine } from '../lib/util.js';
+import { excerpt } from '../lib/util.js';
 
 export const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const link = (i) => (i.url ? `<${i.url}|${esc(i.title)}>` : esc(i.title));   // a ledger row has no URL
@@ -127,8 +127,8 @@ export function preparedParts(p) {
 
 function threadMessage({ item, decision, event, acted, interactive = true, mention = null, prepared = null }) {
   const notes = preparedParts(prepared);
-  // The notes have read the thread, so they stand in for its first line.
-  const line = !notes?.headline && event?.body ? oneLine(event.body) : null;
+  // The notes have read the thread, so they stand in for its first prose.
+  const line = !notes?.headline && event?.body ? excerpt(event.body) : null;
   const what = decision?.reason || `${event?.actor || 'someone'} needs you`;
   const at = cc(mention, acted);
   const lead = notes?.headline ? [notes.lead, notes.headline].filter(Boolean).join(' — ') : null;
