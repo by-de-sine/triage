@@ -279,6 +279,20 @@ test('a newer interrupt held while a message is on its way is still sent — a p
   }
 });
 
+test('a held message sent late opens the window the next one waits for', async () => {
+  const w = world({ prepare: { projects: ['x/y'] } });
+  const real = w.deliver.client.post; let release;
+  w.deliver.client.post = async (m) => { await new Promise((r) => { release = r; }); return real(m); };
+  const first = w.poll(); await settle();
+  w.deliver.quiet = parseQuiet('17:00-18:05');
+  await w.poll({}, w.comment('two @alice'));
+  w.deliver.client.post = real; release(); await first;
+  w.tick(11 * MIN); await w.deliver.flush(); assert.equal(w.posts.length, 2);
+  w.tick(MIN);
+  const out = await w.poll({}, w.comment('three @alice'));
+  assert.match(out.decisions[0].note, /coalescing until 18:21/); assert.equal(w.posts.length, 2);
+});
+
 test('discord and generic carry it too', () => {
   const item = { id: 1, title: 'T', kind: 'pull', repo: 'o/r', url: 'https://x/1' }, prepared = { state: 'done', ...NOTES, url: 'https://t/p' };
   const d = discordMessage({ item, decision: { reason: 'r' }, event: { body: 'first' }, prepared });
